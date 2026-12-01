@@ -1,0 +1,86 @@
+---
+title: Presets
+description: Import, export, apply, backup, and reset .aurora-preset files.
+---
+
+## `.aurora-preset`
+
+Aurora can load an optional preset file from the config directory:
+
+`~/.config/aurora-shell/.aurora-preset`
+
+It uses normal Aurora TOML keys. Optional metadata lives in `[aurora_preset]`.
+
+```toml
+[aurora_preset]
+id = "cristal-neon"
+name = "Cristal Neon"
+version = "1.0.0"
+schema_version = 1
+author = "Aurora"
+description = "Glass neon preset"
+```
+
+## Precedence
+
+Preset values are defaults below user config:
+
+1. Built-in defaults
+2. System config dirs
+3. Active visual pack
+4. `.aurora-preset`
+5. User `*.toml` files
+6. `settings.toml`
+
+Importing/applying a preset does not override personal `settings.toml`.
+
+## CLI / IPC
+
+```bash
+aurora-shell config export-preset --output my.preset.toml --mode merged --credentials omit --sign
+aurora-shell config preview-preset my.preset.toml
+aurora-shell config import-preset my.preset.toml
+aurora-shell config apply-preset cristal-neon
+aurora-shell config reset-preset
+aurora-shell config save-preset my.preset.toml my-preset
+aurora-shell config list-presets
+aurora-shell config backup-config ~/aurora-backup
+aurora-shell config restore-config ~/aurora-backup
+aurora-shell config preset-keygen
+aurora-shell config preset-sign my.preset.toml
+aurora-shell config preset-verify my.preset.toml
+aurora-shell config preset-trust-list
+aurora-shell config preset-trust-add <hex-public-key>
+aurora-shell config preset-trust-remove <hex-public-key>
+```
+
+```bash
+aurora-shell msg preset-export /path/out.toml merged omit
+aurora-shell msg preset-import /path/in.toml
+aurora-shell msg preset-apply cristal-neon
+aurora-shell msg preset-reset
+aurora-shell msg preset-backup ~/aurora-backup
+aurora-shell msg preset-restore ~/aurora-backup
+aurora-shell msg preset-list
+aurora-shell msg preset-save my.preset.toml my-preset
+aurora-shell msg preset-preview my.preset.toml
+aurora-shell msg preset-keygen
+aurora-shell msg preset-sign my.preset.toml
+aurora-shell msg preset-verify my.preset.toml
+aurora-shell msg preset-trust-add <hex-public-key>
+aurora-shell msg preset-trust-remove <hex-public-key>
+aurora-shell msg preset-trust-list
+```
+
+## Safety
+
+- TOML and config schema are validated before import/apply.
+- Preset size is limited to 512KB.
+- Preset paths are canonicalized and must be regular files.
+- Reset and import create `.bak` backup when replacing an active preset.
+- Exports can omit or blank credential-like values; avoid exporting secrets.
+
+## Reset / Restore
+
+- **Reset visual preset** removes `.aurora-preset`, keeps `settings.toml`, and reloads config.
+- **Backup/restore** copies config `*.toml`/`*.json` files to/from a selected directory. Restore requires confirmation and reloads config.

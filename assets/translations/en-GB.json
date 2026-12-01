@@ -1,0 +1,189 @@
+{
+  "bar": {
+    "annotate": {
+      "stroke": "Colour and thickness"
+    }
+  },
+  "desktop-widgets": {
+    "editor": {
+      "settings": {
+        "background-color": "Colour",
+        "color": "Colour",
+        "color-1": "Colour 1",
+        "color-2": "Colour 2",
+        "color2": "Colour 2",
+        "fill-color": "Fill Colour",
+        "highlight-color": "Highlight Colour",
+        "primary-color": "Primary Colour",
+        "secondary-color": "Secondary Colour",
+        "track-color": "Track Colour"
+      }
+    }
+  },
+  "settings": {
+    "calendar-accounts": {
+      "color-label": "Colour"
+    },
+    "dialogs": {
+      "color-picker": {
+        "title": "Pick a Colour"
+      }
+    },
+    "entities": {
+      "widget": {
+        "settings": {
+          "groups": {
+            "workspaces": {
+              "colors": "Colours"
+            }
+          }
+        }
+      }
+    },
+    "palette-inspector": {
+      "empty": "No matching colours.",
+      "filter-all": "All Colours"
+    },
+    "schema": {
+      "appearance": {
+        "palette-inspector": {
+          "button": "Inspect Colours"
+        },
+        "palette-source": {
+          "description": "Where to derive the colour palette from"
+        }
+      },
+      "bar": {
+        "widget-icon-color": {
+          "label": "Widget Icon Colour"
+        }
+      },
+      "notifications": {
+        "border-color": {
+          "label": "Border Colour"
+        }
+      },
+      "panels": {
+        "border-color": {
+          "label": "Border Colour"
+        }
+      },
+      "shell": {
+        "osd-border-color": {
+          "label": "Border Colour"
+        }
+      },
+      "wallpaper": {
+        "fill-color": {
+          "label": "Fill Colour"
+        }
+      },
+      "system": {
+        "presets": {
+          "preview": "Preview preset",
+          "preview.title": "Preset: {name}",
+          "preview.version": "Version",
+          "preview.schema": "Schema",
+          "preview.sections": "Sections"
+        }
+      }
+    },
+    "widgets": {
+      "actions": {
+        "commands": {
+          "color-scheme-get": {
+            "label": "Get colour scheme"
+          },
+          "color-scheme-set": {
+            "label": "Set colour scheme"
+          }
+        }
+      },
+      "settings": {
+        "active-color": {
+          "label": "Active Colour"
+        },
+        "active-indicator-color": {
+          "label": "Active Indicator Colour"
+        },
+        "color": {
+          "label": "Colour"
+        },
+        "color-1": {
+          "label": "Colour 1"
+        },
+        "color-2": {
+          "label": "Colour 2"
+        },
+        "empty-color": {
+          "label": "Empty Colour"
+        },
+        "icon-color": {
+          "label": "Icon Colour"
+        },
+        "inactive-color": {
+          "label": "Inactive Colour"
+        },
+        "mute-color": {
+          "label": "Mute Colour"
+        },
+        "urgent-color": {
+          "label": "Urgent Colour"
+        },
+        "warning-color": {
+          "label": "Warning Colour"
+        }
+      }
+    },
+    "restore-config": {
+      "title": "Restore backup",
+      "description": "Restore configuration files from {path}. Choose which state to restore.",
+      "scope-config": "Config only",
+      "scope-all": "Config + settings.toml",
+      "warning": "This replaces current configuration files. A backup was created when the current backup was made.",
+      "confirm-warning": "Second click will restore files now. This action replaces current config files.",
+      "restore": "Restore",
+      "confirm": "Confirm restore",
+      "error": "Restore failed",
+      "done": "Backup restored"
+    }
+  },
+  "settings.schema.control_center.calendar.show_events_card.description": "Show upcoming events card in Control Center calendar tab.",
+  "settings.schema.control_center.calendar.show_events_card.label": "Show events card",
+  "settings.schema.control_center.media.show_visualizer.description": "Show the media visualizer card in Control Center.",
+  "settings.schema.control_center.media.show_visualizer.label": "Show visualizer",
+  "settings.schema.system.presets.applied": "Preset applied",
+  "settings.schema.system.presets.apply": "Apply",
+  "settings.schema.system.presets.apply.description": "Apply bundled preset.",
+  "settings.schema.system.presets.backup": "Create backup",
+  "settings.schema.system.presets.backup.description": "Backup toml/json config files to config/backups/manual.",
+  "settings.schema.system.presets.backup.label": "Backup config",
+  "settings.schema.system.presets.backup_done": "Backup created",
+  "settings.schema.system.presets.description": "Manage .aurora-preset files, backups, and bundled visual presets.",
+  "settings.schema.system.presets.error": "Preset operation failed",
+  "settings.schema.system.presets.export": "Export preset",
+  "settings.schema.system.presets.exported": "Preset exported",
+  "settings.schema.system.presets.import": "Import preset",
+  "settings.schema.system.presets.import.description": "Import config/import.aurora-preset.toml as the active preset.",
+  "settings.schema.system.presets.import.label": "Import preset",
+  "settings.schema.system.presets.imported": "Preset imported",
+  "settings.schema.system.presets.label": "Presets & backups",
+  "settings.schema.system.presets.restore": "Restore backup",
+  "settings.schema.system.presets.restore.description": "Restore config from config/backups/manual. Click twice to confirm.",
+  "settings.schema.system.presets.restore.label": "Restore backup",
+  "settings.schema.system.presets.restore_confirm": "Click again to restore backup",
+  "settings.schema.system.presets.restored": "Backup restored",
+  "settings.schema.system.reset-preset.action": "Reset preset",
+  "settings.schema.system.reset-preset.confirm": "Click again to confirm reset",
+  "settings.schema.system.reset-preset.description": "Remove the active .aurora-preset and reload configuration. Your settings.toml preferences are kept.",
+  "settings.schema.system.reset-preset.done": "Visual preset removed",
+  "settings.schema.system.reset-preset.error": "Failed to reset preset",
+  "settings.schema.system.reset-preset.label": "Reset visual preset",
+  "ui": {
+    "dialogs": {
+      "color-picker": {
+        "title": "Colour"
+      }
+    }
+  }
+}

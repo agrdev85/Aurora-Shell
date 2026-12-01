@@ -1,0 +1,125 @@
+---
+title: Visual packs
+description: Reusable TOML packs for neon effects, haze particles, and shell layout presets.
+sidebar:
+  order: 3
+---
+
+Visual packs are TOML files that bundle effect tuning, surface tuning, and layout choices for the Settings window and Control Center. Aurora loads the selected pack as a base layer, then applies your own config files and finally the GUI-managed `settings.toml` overrides.
+
+## Enable a pack
+
+Copy a pack into a directory relative to your config folder and select it by filename stem:
+
+```text
+~/.config/aurora-shell/
+├── config.toml
+└── visual-packs/
+    └── cristal-neon.toml
+```
+
+```toml
+[visual_pack]
+enabled = true
+pack_dir = "visual-packs"
+active_pack = "cristal-neon"
+```
+
+Aurora loads `visual-packs/cristal-neon.toml`. An empty `active_pack`, or `enabled = false`, disables pack loading. `pack_dir` accepts `~`, `$VAR`, `${VAR}`, and paths relative to the config folder.
+
+Changes to files inside `pack_dir` trigger the same reload path as other config includes. You can also force a reload with:
+
+```bash
+aurora-shell msg config-reload
+```
+
+## Pack file structure
+
+A pack may contain any normal Aurora config keys. The usual blocks are `[theme]`, `[visual_pack.effect_overrides]`, and `[visual_pack.layout]`:
+
+```toml
+[theme]
+source = "builtin"
+builtin = "Cristal-Neon"
+
+[visual_pack.effect_overrides]
+active_preset = "aurora-nebula"
+master_intensity = 1.05
+glow_intensity = 1.15
+glow_size = 1.1
+wash_intensity = 0.85
+wash_size = 1.0
+glass_intensity = 0.95
+glass_opacity = 0.9
+border_alpha = 0.5
+border_width = 1.0
+radius_scale = 1.0
+softness = 0.8
+saturation = 1.1
+
+[visual_pack.effect_overrides.control_center]
+enabled = true
+intensity = 1.0
+opacity = 0.95
+border_alpha = 0.45
+radius_scale = 1.05
+
+[visual_pack.effect_overrides.settings]
+enabled = true
+intensity = 1.0
+opacity = 0.95
+border_alpha = 0.45
+radius_scale = 1.05
+
+[visual_pack.layout.control_center]
+show_shortcut_labels = true
+show_shortcuts = true
+show_system_row = true
+show_bottom_nav = true
+show_footer = true
+quick_actions = 5
+haze_particles = 4
+bottom_nav_order = ["appearance", "panels", "widgets", "niri", "network"]
+
+[visual_pack.layout.settings]
+show_header_clock = true
+show_sidebar = true
+show_stats_row = true
+show_action_grid = true
+show_bottom_nav = true
+sidebar_width = 280
+haze_particles = 3
+bottom_nav_order = ["appearance", "dock", "bar", "niri", "network"]
+```
+
+Use `[theme]` inside a pack for colors; there is no separate color palette table under `[visual_pack]`.
+
+## Effect override keys
+
+`[visual_pack.effect_overrides]` accepts `enabled`, `active_preset`, `master_intensity`, `glow_intensity`, `glow_size`, `glow_color`, `wash_intensity`, `wash_size`, `wash_color`, `text_glow_enabled`, `text_glow_intensity`, `nav_glow_enabled`, `glass_intensity`, `glass_opacity`, `border_alpha`, `border_width`, `radius_scale`, `softness`, `hue_shift`, `saturation`, and `lightness`.
+
+Per-surface tables live under `control_center`, `settings`, `bar`, `dock`, `notifications`, `osd`, and `window`. Each accepts `enabled`, `intensity`, `opacity`, `border_alpha`, and `radius_scale`.
+
+## Layout keys
+
+Control Center layout keys:
+
+- `show_shortcut_labels`, `show_shortcuts`, `show_system_row`, `show_bottom_nav`, `show_footer`
+- `quick_actions`: 1-5
+- `haze_particles`: 0-12
+- `bottom_nav_order`: ordered subset of `appearance`, `panels`, `widgets`, `niri`, `network`
+- `tab_order`: ordered subset of `home`, `media`, `audio`, `monitor`, `system`, `power`, `network`, `bluetooth`, `weather`, `calendar`, `notifications`, `screen-time`
+
+Settings layout keys:
+
+- `show_header_clock`, `show_sidebar`, `show_stats_row`, `show_action_grid`, `show_bottom_nav`
+- `sidebar_width`: 180-420
+- `haze_particles`: 0-12
+- `bottom_nav_order`: ordered subset of `appearance`, `dock`, `bar`, `niri`, `network`
+- `sidebar_order`: ordered subset of Settings section ids (`appearance`, `bar`, `dock`, `system`, `plugins`, ...)
+
+Unknown order ids are ignored; duplicated ids are applied once; omitted ids keep their default relative order.
+
+## Bundled example
+
+A ready-to-copy example is installed at `assets/visual-packs/cristal-neon.toml` in the source tree. The optional `agrstudio/visual-pack-manager` plugin provides a shortcut that applies Cristal-Neon or restores the Aurora baseline without hand-editing TOML.

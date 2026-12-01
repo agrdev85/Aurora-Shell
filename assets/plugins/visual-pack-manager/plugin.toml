@@ -1,0 +1,26 @@
+id = "agrstudio/visual-pack-manager"
+name = "Visual Pack Manager"
+version = "1.1.0"
+plugin_api = 38
+author = "agrstudio"
+license = "MIT"
+dependencies = []
+tags = ["appearance", "shortcut", "theming"]
+icon = "palette"
+description = "Apply Cristal Neon or Catppuccin Mocha presets, or restore the Aurora baseline."
+
+[[shortcut]]
+id = "apply"
+entry = "shortcut.luau"
+
+[[setting]]
+key = "pack"
+type = "select"
+label_key = "settings.pack.label"
+description_key = "settings.pack.description"
+default = "cristal-neon"
+options = [
+  { value = "cristal-neon", label_key = "settings.pack.cristal" },
+  { value = "catppuccin-mocha", label_key = "settings.pack.catppuccin" },
+  { value = "aurora", label_key = "settings.pack.aurora" },
+]

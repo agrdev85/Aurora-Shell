@@ -1,0 +1,194 @@
+{
+  "palettes": [
+    {
+      "name": "Offline Ayu",
+      "md5": "c95c403bda6ae428f3605a2b1cf9a8dd",
+      "base": "Offline built-in",
+      "dark": {
+        "primary": "#E6B450",
+        "secondary": "#AAD94C",
+        "tertiary": "#39BAE6",
+        "error": "#D95757",
+        "surface": "#0B0E14"
+      },
+      "light": {
+        "primary": "#FF8F40",
+        "secondary": "#86B300",
+        "tertiary": "#55B4D4",
+        "error": "#E65050",
+        "surface": "#F8F9FA"
+      }
+    },
+    {
+      "name": "Offline Catppuccin",
+      "md5": "1995cd830c2abf0fa7285f4b372805da",
+      "base": "Offline built-in",
+      "dark": {
+        "primary": "#cba6f7",
+        "secondary": "#fab387",
+        "tertiary": "#94e2d5",
+        "error": "#f38ba8",
+        "surface": "#1e1e2e"
+      },
+      "light": {
+        "primary": "#8839ef",
+        "secondary": "#fe640b",
+        "tertiary": "#40a02b",
+        "error": "#d20f39",
+        "surface": "#eff1f5"
+      }
+    },
+    {
+      "name": "Offline Dracula",
+      "md5": "f62e394440549ebb67aa24f9357b500a",
+      "base": "Offline built-in",
+      "dark": {
+        "primary": "#bd93f9",
+        "secondary": "#ff79c6",
+        "tertiary": "#8be9fd",
+        "error": "#FF5555",
+        "surface": "#282A36"
+      },
+      "light": {
+        "primary": "#8332f4",
+        "secondary": "#ff1399",
+        "tertiary": "#0398b9",
+        "error": "#FF5555",
+        "surface": "#f8f8f2"
+      }
+    },
+    {
+      "name": "Offline Eldritch",
+      "md5": "288652172fa57684b5ddb3715ff999f7",
+      "base": "Offline built-in",
+      "dark": {
+        "primary": "#37f499",
+        "secondary": "#04d1f9",
+        "tertiary": "#a48cf2",
+        "error": "#f16c75",
+        "surface": "#212337"
+      },
+      "light": {
+        "primary": "#fb5bb6",
+        "secondary": "#0ad6ff",
+        "tertiary": "#8a69f7",
+        "error": "#fb5b66",
+        "surface": "#f0f3f4"
+      }
+    },
+    {
+      "name": "Offline Gruvbox",
+      "md5": "c64b806f7c4175c2b8805dd9f8b6b59f",
+      "base": "Offline built-in",
+      "dark": {
+        "primary": "#b8bb26",
+        "secondary": "#fabd2F",
+        "tertiary": "#83a598",
+        "error": "#fb4934",
+        "surface": "#282828"
+      },
+      "light": {
+        "primary": "#98971a",
+        "secondary": "#d79921",
+        "tertiary": "#458588",
+        "error": "#cc241d",
+        "surface": "#fbf1c7"
+      }
+    },
+    {
+      "name": "Offline Kanagawa",
+      "md5": "3e954f113711adcd75bac8fda7bceb01",
+      "base": "Offline built-in",
+      "dark": {
+        "primary": "#76946a",
+        "secondary": "#c0a36e",
+        "tertiary": "#7e9cd8",
+        "error": "#c34043",
+        "surface": "#1f1f28"
+      },
+      "light": {
+        "primary": "#6f894e",
+        "secondary": "#77713F",
+        "tertiary": "#4d699b",
+        "error": "#c84053",
+        "surface": "#f2ecbc"
+      }
+    },
+    {
+      "name": "Offline Aurora",
+      "md5": "89060e8c5e8eef62fe6b909bb58e8963",
+      "base": "Offline built-in",
+      "dark": {
+        "primary": "#f7e9a8",
+        "secondary": "#b3b8ed",
+        "tertiary": "#a0ddc0",
+        "error": "#ed8296",
+        "surface": "#15162e"
+      },
+      "light": {
+        "primary": "#5058b1",
+        "secondary": "#555e88",
+        "tertiary": "#3b4168",
+        "error": "#a53c59",
+        "surface": "#dcddea"
+      }
+    },
+    {
+      "name": "Offline Nord",
+      "md5": "fec50b7d6710b9df5d495b158afa08c1",
+      "base": "Offline built-in",
+      "dark": {
+        "primary": "#8fbcbb",
+        "secondary": "#88c0d0",
+        "tertiary": "#5e81ac",
+        "error": "#bf616a",
+        "surface": "#2e3440"
+      },
+      "light": {
+        "primary": "#5e81ac",
+        "secondary": "#64adc2",
+        "tertiary": "#6fa9a8",
+        "error": "#bf616a",
+        "surface": "#eceff4"
+      }
+    },
+    {
+      "name": "Offline Ros\u00e9 Pine",
+      "md5": "1cb4f9c3607f5f6bfec0275b53b04694",
+      "base": "Offline built-in",
+      "dark": {
+        "primary": "#ebbcba",
+        "secondary": "#9ccfd8",
+        "tertiary": "#31748F",
+        "error": "#eb6f92",
+        "surface": "#191724"
+      },
+      "light": {
+        "primary": "#d7827e",
+        "secondary": "#56949F",
+        "tertiary": "#286983",
+        "error": "#b4637a",
+        "surface": "#fffaf3"
+      }
+    },
+    {
+      "name": "Offline Tokyo-Night",
+      "md5": "75613bfd716209d7407fefa37b1af2c8",
+      "base": "Offline built-in",
+      "dark": {
+        "primary": "#7aa2f7",
+        "secondary": "#bb9af7",
+        "tertiary": "#9ece6a",
+        "error": "#f7768e",
+        "surface": "#1a1b26"
+      },
+      "light": {
+        "primary": "#2e7de9",
+        "secondary": "#9854f1",
+        "tertiary": "#587539",
+        "error": "#f52a65",
+        "surface": "#e1e2e7"
+      }
+    }
+  ]
+}

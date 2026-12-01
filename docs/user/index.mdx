@@ -1,0 +1,40 @@
+---
+title: Overview
+description: Guides and reference documentation for Aurora.
+sidebar:
+  order: 0
+---
+
+Aurora v5 is a new generation of the shell, with a native runtime, refreshed UI, and a configuration model built for the current desktop experience.
+
+If you are setting up Aurora for the first time, start with [Installation](/aurora/getting-started/installation/), then [Running Aurora](/aurora/getting-started/running-the-shell/) for compositor startup and keybind setup. Once the shell is installed, [How configuration works](/aurora/configuration/) explains where settings live and which file wins when the GUI and your config both set the same option.
+
+:::caution[Moving from v4?]
+- v5 installs separately and does not replace v4.
+- v4 settings are not migrated, but both versions can coexist on most distributions.
+- Update any compositor keybinds that launch Aurora commands.
+:::
+
+## Topics
+
+- **[Installation](/aurora/getting-started/installation/)** - Package options, distro-specific commands, and manual install steps.
+- **[Running Aurora](/aurora/getting-started/running-the-shell/)** - Start the shell, run it from your compositor, and wire up keybinds.
+- **[How configuration works](/aurora/configuration/)** - Config files, GUI-managed overrides, load order, and hot reload.
+- **[Visual packs](/aurora/configuration/visual-packs/)** - Reusable TOML presets for effects, haze, and shell layout.
+- **[Presets](/aurora/configuration/presets/)** - `.aurora-preset` import, export, apply, and reset.
+- **[Greeter installation](/greeter/)** - Install aurora-greeter, configure greetd, and sync your login screen with Aurora.
+- **[Shell](/aurora/configuration/shell/)** - Global UI scale, fonts, animations, shadows, OSD, lock screen, and keybinds.
+- **[Hooks](/aurora/automation/hooks/)** - Advanced event-driven automation.
+- **[Launcher](/aurora/launcher/)** - Application search, calculator, emoji picker, and wallpaper browser.
+- **[Control Center](/aurora/control-center/)** - Home tab, sidebar, shortcuts, and screen time.
+- **[Bars](/aurora/bar/)** - Top, bottom, left, and right bars, including per-monitor changes.
+- **[Widgets](/aurora/bar/widgets/)** - The clock, tray, volume, workspaces, media, and other things you place inside a bar.
+- **[Dock](/aurora/dock/)** - Optional app dock, pinned apps, running apps, and auto-hide.
+- **[Desktop widgets](/aurora/desktop/widgets/)** - On-desktop widgets, edit mode, and state file layout.
+- **[Wallpaper & backdrop](/aurora/desktop/wallpaper/)** - Wallpaper folders, automation, per-monitor choices, and overview backdrop.
+- **[Theme](/aurora/theming/)** - Built-in themes, wallpaper colors, and dark/light mode.
+- **[Palette](/aurora/theming/palette/)** - Color roles, custom palette files, and terminal colors.
+- **[App Theming](/aurora/theming/app-theming/)** - Generated themes for terminals, editors, browsers, and other apps.
+- **Services** - [Audio](/aurora/services/audio/), [Bluetooth](/aurora/services/bluetooth/), [Brightness](/aurora/services/brightness/), [Calendar](/aurora/services/calendar/), [Idle](/aurora/services/idle/), [Night Light](/aurora/services/night-light/), [Notifications](/aurora/services/notifications/), and [Weather](/aurora/services/weather/).
+- **[IPC](/aurora/ipc/)** - Commands for keybinds, scripts, automation, and hooks.
+- **[Plugins](/aurora/plugins/)** - Install and configure plugins: custom bar widgets, shortcuts, and services in Luau.

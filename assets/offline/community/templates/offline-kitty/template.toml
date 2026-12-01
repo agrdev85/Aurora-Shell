@@ -1,0 +1,7 @@
+[catalog."offline-kitty"]
+name = "Kitty (Offline)"
+category = "terminal"
+
+[templates."offline-kitty"]
+input_path = "./kitty.conf"
+output_path = "$XDG_CONFIG_HOME/kitty/themes/aurora-offline.conf"

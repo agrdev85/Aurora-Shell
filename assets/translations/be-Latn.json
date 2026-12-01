@@ -1,0 +1,99 @@
+{
+  "auth": {
+    "fingerprint": {
+      "disconnected": "Čytalnik adbitkaŭ palcaŭ adklučany",
+      "error": "Nie ŭdałosia aŭtaryzavacca pa adbitku palca",
+      "no-match": "Adbitak palca nie supadaje",
+      "not-centered": "Pastaŭcie vaš palec pa centru čytalnika i pasprabujcie jašče raz",
+      "present": "Čytannie adbitka palcu…",
+      "ready": "Prykładzicie palec da čytalniku",
+      "remove-and-retry": "Padymicie palec i pasprabujcie jašče raz",
+      "retry": "Praskanujcie vaš adbitak palcu jašče raz",
+      "swipe-too-short": "Čyrkannie było nadta karotkim, pasprabujcie jašče raz",
+      "too-many-attempts": "Adbitak palcu byŭ adklučany (nadta šmat sprob)"
+    },
+    "pam": {
+      "authentication-failed": "Aŭtentyfikacyja nie ŭdałasia",
+      "start-failed": "Nie ŭdałosia zapuscić PAM",
+      "user-unavailable": "Nie ŭdałosia vyznačyć biahučaha karystalnika"
+    },
+    "polkit": {
+      "authenticate": "Aŭtentyfikavacca",
+      "authenticating": "Aŭtentyfikacyja…",
+      "default-message": "Patrabujecca aŭtentyfikacyja",
+      "invalid-password": "Parol niapravilny",
+      "password-placeholder": "Parol",
+      "title": "Patrabujecca aŭtentyfikacyja"
+    }
+  },
+  "bar": {
+    "screenshot": {
+      "choose-display": "Vybiarycie dysplej",
+      "confirm-region": "{copy} dla kapiravannia · {save} dla zachavannia · Uvod abo Prabieł dla skidu · {cancel} dla skasavannia · Pieraciahvannie dla zmieny vobłascy",
+      "fullscreen": "Uvieś ekran",
+      "overlay-alloc-failed": "Nie ŭdałosia adlustravać nakładku zdymka ekrana (u GPU skončyłasia videapamiać?)",
+      "region": "Vybrać vobłasć"
+    },
+    "widgets": {
+      "active-window": {
+        "no-active-window": "Niama aktyŭnyh akon"
+      }
+    }
+  },
+  "settings.schema.control_center.calendar.show_events_card.description": "Show upcoming events card in Control Center calendar tab.",
+  "settings.schema.control_center.calendar.show_events_card.label": "Show events card",
+  "settings.schema.control_center.media.show_visualizer.description": "Show the media visualizer card in Control Center.",
+  "settings.schema.control_center.media.show_visualizer.label": "Show visualizer",
+  "settings.schema.system.presets.applied": "Preset applied",
+  "settings.schema.system.presets.apply": "Apply",
+  "settings.schema.system.presets.apply.description": "Apply bundled preset.",
+  "settings.schema.system.presets.backup": "Create backup",
+  "settings.schema.system.presets.backup.description": "Backup toml/json config files to config/backups/manual.",
+  "settings.schema.system.presets.backup.label": "Backup config",
+  "settings.schema.system.presets.backup_done": "Backup created",
+  "settings.schema.system.presets.description": "Manage .aurora-preset files, backups, and bundled visual presets.",
+  "settings.schema.system.presets.error": "Preset operation failed",
+  "settings.schema.system.presets.export": "Export preset",
+  "settings.schema.system.presets.exported": "Preset exported",
+  "settings.schema.system.presets.import": "Import preset",
+  "settings.schema.system.presets.import.description": "Import config/import.aurora-preset.toml as the active preset.",
+  "settings.schema.system.presets.import.label": "Import preset",
+  "settings.schema.system.presets.imported": "Preset imported",
+  "settings.schema.system.presets.label": "Presets & backups",
+  "settings.schema.system.presets.restore": "Restore backup",
+  "settings.schema.system.presets.restore.description": "Restore config from config/backups/manual. Click twice to confirm.",
+  "settings.schema.system.presets.restore.label": "Restore backup",
+  "settings.schema.system.presets.restore_confirm": "Click again to restore backup",
+  "settings.schema.system.presets.restored": "Backup restored",
+  "settings.schema.system.reset-preset.action": "Reset preset",
+  "settings.schema.system.reset-preset.confirm": "Click again to confirm reset",
+  "settings.schema.system.reset-preset.description": "Remove the active .aurora-preset and reload configuration. Your settings.toml preferences are kept.",
+  "settings.schema.system.reset-preset.done": "Visual preset removed",
+  "settings.schema.system.reset-preset.error": "Failed to reset preset",
+  "settings.schema.system.reset-preset.label": "Reset visual preset",
+  "settings": {
+    "restore-config": {
+      "title": "Restore backup",
+      "description": "Restore configuration files from {path}. Choose which state to restore.",
+      "scope-config": "Config only",
+      "scope-all": "Config + settings.toml",
+      "warning": "This replaces current configuration files. A backup was created when the current backup was made.",
+      "confirm-warning": "Second click will restore files now. This action replaces current config files.",
+      "restore": "Restore",
+      "confirm": "Confirm restore",
+      "error": "Restore failed",
+      "done": "Backup restored"
+    },
+    "schema": {
+      "system": {
+        "presets": {
+          "preview": "Preview preset",
+          "preview.title": "Preset: {name}",
+          "preview.version": "Version",
+          "preview.schema": "Schema",
+          "preview.sections": "Sections"
+        }
+      }
+    }
+  }
+}

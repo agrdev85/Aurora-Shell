@@ -1,0 +1,7 @@
+[catalog."offline-alacritty"]
+name = "Alacritty (Offline)"
+category = "terminal"
+
+[templates."offline-alacritty"]
+input_path = "./alacritty.toml"
+output_path = "$XDG_CONFIG_HOME/alacritty/themes/aurora-offline.toml"

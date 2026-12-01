@@ -1,0 +1,7 @@
+[catalog."offline-foot"]
+name = "Foot (Offline)"
+category = "terminal"
+
+[templates."offline-foot"]
+input_path = "./foot"
+output_path = "$XDG_CONFIG_HOME/foot/themes/aurora-offline"

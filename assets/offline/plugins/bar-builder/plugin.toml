@@ -1,0 +1,28 @@
+id = "agrstudio/bar-builder"
+name = "Bar Builder"
+version = "1.0.0"
+plugin_api = 38
+author = "agrstudio"
+license = "MIT"
+dependencies = []
+tags = ["bar", "customization"]
+icon = "layout-grid"
+description = "Drag widgets into start, center and end sections, reorder them, and apply a capsule bar layout without hand-editing TOML."
+
+[[shortcut]]
+id = "open"
+entry = "shortcut.luau"
+
+[[widget]]
+id = "bar-builder"
+entry = "widget.luau"
+
+[[panel]]
+id = "builder"
+entry = "panel.luau"
+width = 1000
+height = 680
+placement = "floating"
+position = "auto"
+keyboard_focus = "on_demand"
+dismiss_on_outside_click = false

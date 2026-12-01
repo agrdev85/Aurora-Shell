@@ -1,0 +1,15 @@
+{
+  "title": "Bar Builder",
+  "bar_name": "Bar name",
+  "palette": "Widgets",
+  "drop_here": "Drop widgets here",
+  "start": "Start",
+  "center": "Center",
+  "end": "End",
+  "apply": "Apply to bar",
+  "reset": "Reset",
+  "close": "Close",
+  "applying": "Applying layout…",
+  "applied": "Bar layout applied",
+  "failed": "Could not apply bar layout"
+}

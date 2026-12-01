@@ -1,0 +1,52 @@
+[theme]
+source = "builtin"
+builtin = "Cristal-Neon"
+
+[visual_pack.effect_overrides]
+active_preset = "aurora-nebula"
+master_intensity = 1.05
+glow_intensity = 1.15
+glow_size = 1.1
+wash_intensity = 0.85
+wash_size = 1.0
+glass_intensity = 0.95
+glass_opacity = 0.9
+border_alpha = 0.5
+border_width = 1.0
+radius_scale = 1.0
+softness = 0.8
+saturation = 1.1
+
+[visual_pack.effect_overrides.control_center]
+enabled = true
+intensity = 1.0
+opacity = 0.95
+border_alpha = 0.45
+radius_scale = 1.05
+
+[visual_pack.effect_overrides.settings]
+enabled = true
+intensity = 1.0
+opacity = 0.95
+border_alpha = 0.45
+radius_scale = 1.05
+
+[visual_pack.layout.control_center]
+show_shortcut_labels = true
+show_shortcuts = true
+show_system_row = true
+show_bottom_nav = true
+show_footer = true
+quick_actions = 5
+haze_particles = 4
+bottom_nav_order = ["appearance", "panels", "widgets", "niri", "network"]
+
+[visual_pack.layout.settings]
+show_header_clock = true
+show_sidebar = true
+show_stats_row = true
+show_action_grid = true
+show_bottom_nav = true
+sidebar_width = 280
+haze_particles = 3
+bottom_nav_order = ["appearance", "dock", "bar", "niri", "network"]

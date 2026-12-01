@@ -1,0 +1,27 @@
+id = "agrstudio/cursor-manager"
+name = "Cursor Manager"
+version = "1.0.0"
+plugin_api = 24
+author = "agrstudio"
+license = "MIT"
+dependencies = []
+tags = ["appearance"]
+icon = "pointer"
+description = "Pick an installed cursor theme and size, then apply it to GNOME, GTK and Xcursor without editing files by hand."
+
+[[shortcut]]
+id = "open"
+entry = "shortcut.luau"
+
+[[widget]]
+id = "cursor-manager"
+entry = "widget.luau"
+
+[[panel]]
+id = "manager"
+entry = "panel.luau"
+width = 560
+height = 520
+placement = "floating"
+position = "auto"
+keyboard_focus = "on_demand"

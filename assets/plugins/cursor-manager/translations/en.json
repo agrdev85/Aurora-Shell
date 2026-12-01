@@ -1,0 +1,15 @@
+{
+  "title": "Cursor Manager",
+  "subtitle": "Choose a cursor theme and size for the whole desktop.",
+  "theme": "Cursor theme",
+  "size": "Cursor size",
+  "apply": "Apply",
+  "reset": "Reset to system",
+  "refresh": "Refresh",
+  "close": "Close",
+  "no_themes": "No cursor themes found",
+  "missing_gsettings": "gsettings is required to apply cursor settings",
+  "applied": "Cursor theme applied",
+  "reset_done": "Cursor settings reset",
+  "failed": "Could not apply cursor settings"
+}

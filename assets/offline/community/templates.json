@@ -1,0 +1,114 @@
+{
+  "templates": [
+    {
+      "name": "offline-alacritty",
+      "display_name": "Alacritty (Offline)",
+      "category": "terminal",
+      "files": [
+        {
+          "name": "template.toml",
+          "md5": "0da0542e95389261fb99185418d1cbc3"
+        },
+        {
+          "name": "alacritty.toml",
+          "md5": "f66c17d4047a756e2d4922f1462e78b8"
+        }
+      ],
+      "templates": [
+        {
+          "id": "offline-alacritty",
+          "input_path": "./alacritty.toml",
+          "output_path": "$XDG_CONFIG_HOME/alacritty/themes/aurora-offline.toml"
+        }
+      ]
+    },
+    {
+      "name": "offline-foot",
+      "display_name": "Foot (Offline)",
+      "category": "terminal",
+      "files": [
+        {
+          "name": "template.toml",
+          "md5": "13c7cea1605a07b26507b86ff8175aef"
+        },
+        {
+          "name": "foot",
+          "md5": "5920a3c762e6121d9a4491a300ce92e3"
+        }
+      ],
+      "templates": [
+        {
+          "id": "offline-foot",
+          "input_path": "./foot",
+          "output_path": "$XDG_CONFIG_HOME/foot/themes/aurora-offline"
+        }
+      ]
+    },
+    {
+      "name": "offline-ghostty",
+      "display_name": "Ghostty (Offline)",
+      "category": "terminal",
+      "files": [
+        {
+          "name": "template.toml",
+          "md5": "3e06917dbe1b4e79066778da482a4f1f"
+        },
+        {
+          "name": "ghostty",
+          "md5": "d50aa9167a7d91a4a89605a38780d595"
+        }
+      ],
+      "templates": [
+        {
+          "id": "offline-ghostty",
+          "input_path": "./ghostty",
+          "output_path": "$XDG_CONFIG_HOME/ghostty/themes/aurora-offline"
+        }
+      ]
+    },
+    {
+      "name": "offline-kitty",
+      "display_name": "Kitty (Offline)",
+      "category": "terminal",
+      "files": [
+        {
+          "name": "template.toml",
+          "md5": "773b13c3aa5ddcc3f7d8ff0abcd2f991"
+        },
+        {
+          "name": "kitty.conf",
+          "md5": "8ba0ef95e228dd2f2b9892219c8650ef"
+        }
+      ],
+      "templates": [
+        {
+          "id": "offline-kitty",
+          "input_path": "./kitty.conf",
+          "output_path": "$XDG_CONFIG_HOME/kitty/themes/aurora-offline.conf"
+        }
+      ]
+    },
+    {
+      "name": "offline-wezterm",
+      "display_name": "Wezterm (Offline)",
+      "category": "terminal",
+      "files": [
+        {
+          "name": "template.toml",
+          "md5": "bab49411103ac36c35a9ce59c15fbc4b"
+        },
+        {
+          "name": "wezterm.toml",
+          "md5": "3d4589bf372af87d07407554c67f5d01"
+        }
+      ],
+      "templates": [
+        {
+          "id": "offline-wezterm",
+          "input_path": "./wezterm.toml",
+          "output_path": "$XDG_CONFIG_HOME/wezterm/colors/Aurora-Offline.toml"
+        }
+      ]
+    }
+  ]
+}

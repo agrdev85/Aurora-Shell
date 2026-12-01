@@ -1,0 +1,59 @@
+[aurora_preset]
+id = "catppuccin-mocha"
+name = "Catppuccin Mocha"
+version = "1.0.0"
+author = "Aurora"
+description = "Cristal oscuro con paleta Catppuccin Mocha y acentos suaves"
+
+[theme]
+source = "builtin"
+builtin = "Catppuccin Mocha"
+
+[visual_pack.effect_overrides]
+active_preset = "aurora-mist"
+master_intensity = 0.9
+glow_intensity = 0.7
+glow_size = 0.9
+wash_intensity = 0.75
+wash_size = 1.0
+glass_intensity = 0.9
+glass_opacity = 0.92
+border_alpha = 0.35
+border_width = 1.0
+radius_scale = 1.0
+softness = 0.9
+saturation = 0.95
+
+[visual_pack.effect_overrides.control_center]
+enabled = true
+intensity = 0.9
+opacity = 0.92
+border_alpha = 0.35
+radius_scale = 1.0
+
+[visual_pack.effect_overrides.settings]
+enabled = true
+intensity = 0.9
+opacity = 0.92
+border_alpha = 0.35
+radius_scale = 1.0
+
+[visual_pack.layout.control_center]
+show_shortcut_labels = true
+show_shortcuts = true
+show_system_row = true
+show_bottom_nav = true
+show_footer = true
+quick_actions = 5
+haze_particles = 2
+bottom_nav_order = ["appearance", "panels", "widgets", "niri", "network"]
+
+[visual_pack.layout.settings]
+show_header_clock = true
+show_sidebar = true
+show_stats_row = true
+show_action_grid = true
+show_bottom_nav = true
+sidebar_width = 280
+haze_particles = 2
+bottom_nav_order = ["appearance", "dock", "bar", "niri", "network"]

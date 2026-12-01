@@ -1,0 +1,43 @@
+---
+title: clock
+description: Displays the current time with configurable styles, formats and timezone.
+sidebar:
+  order: 8
+---
+
+Displays the current time. In the bar widget editor, use the **Display Style** segmented control to switch between 24h, 12h and Custom without typing a format string. The `24h` and `12h` presets render the time on the first line and a long Spanish date on the second, for example `21:05` / `viernes, 27 de noviembre de 2026` and `09:05 PM` / `viernes, 27 de noviembre de 2026`. Weekday and month names are built in, so they stay Spanish regardless of `LC_TIME`. `custom` keeps the existing raw `format` behavior; it is the default, so existing configurations are unchanged.
+
+| Setting           | Type   | Default    | Description                                                                                                                                                                                                                 |
+| ----------------- | ------ | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `display_preset`  | string | `custom`   | Graphical clock style: `24h`, `12h` (uppercase `AM`/`PM`) or `custom`. Both preset styles add the long Spanish date line and ignore `format`; `custom` uses it verbatim.                                                 |
+| `format`          | string | `{:%H:%M}` | Advanced raw clock format string for horizontal bars and vertical fallback. Only used with `display_preset = "custom"`. Use `\n` for multiple lines; examples: `{:%H:%M}\n{:%d/%m}`, `%H:%M`, `{:%-I:%M %p}`. See [Date format tokens](/aurora/configuration/date-format-tokens/). |
+| `vertical_format` | string | `""`       | Format used when the bar is vertical. When empty, falls back to `format` with `:` replaced by line breaks. Supports the same syntax as `format`. Presets ignore this setting.                                              |
+| `tooltip_format`  | string | `""`       | Optional format shown when mouse is hovered over the clock widget. This uses the same [date format tokens](/aurora/configuration/date-format-tokens/) as format.                                                          |
+| `timezone`        | string | `""`       | Optional timezone identifier (e.g. `Europe/Berlin`, `UTC`) to use for this clock. If empty, uses the system's local time. Presets use it for both time and date.                                                          |
+
+```toml
+[widget.clock-presets]
+type = "clock"
+display_preset = "24h"
+
+[widget.clock-12h]
+type           = "clock"
+display_preset = "12h"
+timezone       = "Europe/Madrid"
+
+[widget.clock]
+format = "{:%H:%M}\n{:%d/%m}"
+vertical_format = "{:%H\n%M}"
+tooltip_format = "{:%A, %B %d, %Y}"
+
+[widget.clock-custom-12h]
+type   = "clock"
+display_preset = "custom"
+format = "{:%-I:%M %p}"
+
+[widget.clock-seconds]
+type = "clock"
+display_preset = "custom"
+format = "{:%H:%M:%S}"
+vertical_format = "{:%H\n%M\n%S}"
+```

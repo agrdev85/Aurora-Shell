@@ -1,0 +1,7 @@
+[catalog."offline-wezterm"]
+name = "Wezterm (Offline)"
+category = "terminal"
+
+[templates."offline-wezterm"]
+input_path = "./wezterm.toml"
+output_path = "$XDG_CONFIG_HOME/wezterm/colors/Aurora-Offline.toml"

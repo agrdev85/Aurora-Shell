@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Aurora Shell
+Comment=A sleek, customizable desktop shell crafted for Wayland.
+Exec=aurora-shell --daemon
+Icon=/usr/local/share/aurora-shell/assets/aurora-shell.svg
+Terminal=false
+Categories=Settings;DesktopSettings;
+StartupNotify=false
+Actions=Settings;
+Keywords=desktop;shell;wayland;
+
+[Desktop Action Settings]
+Name=Open Settings
+Exec=sh -c "aurora-shell msg settings-open || { aurora-shell --daemon && aurora-shell msg settings-open; }"

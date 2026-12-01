@@ -1,0 +1,83 @@
+[[plugin]]
+id = "agrstudio/bar-builder"
+name = "Bar Builder"
+version = "1.0.0"
+plugin_api = 38
+updated_at = 1771560000
+added_at = 1771560000
+author = "agrstudio"
+license = "MIT"
+icon = "layout-grid"
+tags = ["bar", "customization"]
+dependencies = []
+description = "Drag widgets into start, center and end sections, reorder them, and apply a capsule bar layout without hand-editing TOML."
+
+[[plugin]]
+id = "agrstudio/cursor-manager"
+name = "Cursor Manager"
+version = "1.0.0"
+plugin_api = 24
+updated_at = 1771560000
+added_at = 1771560000
+author = "agrstudio"
+license = "MIT"
+icon = "pointer"
+tags = ["appearance"]
+dependencies = []
+description = "Pick an installed cursor theme and size, then apply it to GNOME, GTK and Xcursor without editing files by hand."
+
+[[plugin]]
+id = "agrstudio/visual-pack-manager"
+name = "Visual Pack Manager"
+version = "1.0.0"
+plugin_api = 38
+updated_at = 1771560000
+added_at = 1771560000
+author = "agrstudio"
+license = "MIT"
+icon = "palette"
+tags = ["appearance", "shortcut", "theming"]
+dependencies = []
+description = "Apply the Cristal-Neon visual pack or restore the Aurora baseline without editing TOML."
+
+[[plugin]]
+id = "kenn/keybind-cheatsheet"
+name = "Keybind Cheatsheet"
+version = "0.3.4"
+plugin_api = 59
+updated_at = 1771560000
+added_at = 1771560000
+author = "kenn"
+license = "MIT"
+icon = "keyboard"
+tags = ["bar", "panel", "utility", "system", "language", "hyprland", "mangowc", "niri"]
+dependencies = ["hyprctl"]
+description = "Searchable keybindings for Mango, Hyprland, and Niri, plus Fcitx5 input-method hotkeys."
+
+[[plugin]]
+id = "theblackdon/theme-switcher"
+name = "Theme Switcher"
+version = "0.2.0"
+plugin_api = 28
+updated_at = 1771560000
+added_at = 1771560000
+author = "theblackdon"
+license = "MIT"
+icon = "palette"
+tags = ["theming"]
+dependencies = []
+description = "Browse saved themes in a carousel and apply palette, wallpaper, and templates in one click."
+
+[[plugin]]
+id = "vn1k/icons"
+name = "Icons"
+version = "1.0.0"
+plugin_api = 22
+updated_at = 1771560000
+added_at = 1771560000
+author = "Vn1k"
+license = "MIT"
+icon = "icons"
+tags = ["panel", "shortcut", "theming", "utility"]
+dependencies = ["python3", "zenity"]
+description = "Pick, preview and install icon themes, browse gnome-look.org, and recolor Papirus folders."

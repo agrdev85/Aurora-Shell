@@ -1,0 +1,8 @@
+{
+  "title": "Visual Pack Manager",
+  "settings.pack.label": "Visual preset",
+  "settings.pack.description": "Choose the preset applied by the shortcut.",
+  "settings.pack.cristal": "Cristal Neón",
+  "settings.pack.catppuccin": "Catppuccin Mocha",
+  "settings.pack.aurora": "Aurora (restore)"
+}

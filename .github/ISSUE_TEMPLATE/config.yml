@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Aurora Discord
+    url: https://discord.aurora.dev
+    about: Join the community for support, discussions, and quick help.
+  - name: Aurora Docs
+    url: https://docs.aurora.dev
+    about: Browse the documentation, guides, and frequently asked questions.

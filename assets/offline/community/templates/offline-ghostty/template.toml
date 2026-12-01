@@ -1,0 +1,7 @@
+[catalog."offline-ghostty"]
+name = "Ghostty (Offline)"
+category = "terminal"
+
+[templates."offline-ghostty"]
+input_path = "./ghostty"
+output_path = "$XDG_CONFIG_HOME/ghostty/themes/aurora-offline"
