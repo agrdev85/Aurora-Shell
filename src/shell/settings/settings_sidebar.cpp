@@ -37,19 +37,21 @@ namespace settings {
     }
 
     void applyActiveNavStyle(Button& button, float scale) {
-      const auto surface = aurora::neon::EffectSurface::Settings;
-      const ColorSpec fill = aurora::neon::glassActiveFill(0.30F, surface);
-      const ColorSpec border = aurora::neon::accentBorder(0.95F, ColorRole::Primary, surface);
-      const ColorSpec label = colorSpecFromRole(ColorRole::OnSurface);
-      Button::ButtonPalette palette;
-      palette.borderWidth = aurora::neon::borderWidth(scale, surface);
-      palette.normal = {fill, border, label};
-      palette.hover = {aurora::neon::glassActiveFill(0.42F, surface), border, label};
-      palette.pressed = {aurora::neon::glassActiveFill(0.58F, surface), border, label};
-      palette.disabled = {fill, border, colorSpecFromRole(ColorRole::OnSurface, Style::disabledAlpha)};
-      palette.selected = {aurora::neon::glassActiveFill(0.34F, surface), border, label};
-      button.setCustomPalette(std::move(palette));
-    }
+    (void)scale;
+    const ColorSpec fill = fixedColorSpec(rgbaHex(0x00BCD4FF));
+    const ColorSpec hover = fixedColorSpec(rgbaHex(0x00838FFF));
+    const ColorSpec border = fixedColorSpec(rgbaHex(0x00E5FFFF));
+    const ColorSpec label = colorSpecFromRole(ColorRole::OnSurface);
+    Button::ButtonPalette palette;
+    palette.borderWidth = Style::buttonBordersEnabled() ? Style::borderWidth : 0.0F;
+    palette.normal = {fill, border, label};
+    palette.hover = {hover, border, label};
+    palette.pressed = {hover, border, label};
+    palette.disabled = {fill, border, colorSpecFromRole(ColorRole::OnSurface, Style::disabledAlpha)};
+    palette.selected = {fill, border, label};
+    button.setCustomPalette(std::move(palette));
+    button.setGradientFill(fill, hover, GradientDirection::Horizontal);
+  }
 
     void addStyledNavButton(
         RovingListNavHost& nav, std::unique_ptr<Button> button, std::function<void()> onClick, float scale, bool selected
@@ -62,8 +64,8 @@ namespace settings {
       }
       auto item = ui::row({.align = FlexAlign::Stretch, .gap = 0.0F, .fillWidth = true});
       item->addChild(ui::box({
-          .fill = fixedColorSpec(rgbaHex(0x00F2FFFF)),
-          .width = 3.0F * aurora::neon::borderWidth(scale, aurora::neon::EffectSurface::Settings),
+          .fill = fixedColorSpec(rgbaHex(0x00E5FFFF)),
+          .width = 3.0F * scale,
       }));
       button->setFlexGrow(1.0F);
       item->addChild(std::move(button));
@@ -123,6 +125,18 @@ namespace settings {
             aurora::neon::applyNavButton(button, scale, selected, false, aurora::neon::EffectSurface::Settings);
             if (selected) {
               applyActiveNavStyle(button, scale);
+            } else {
+              Button::ButtonPalette palette;
+              palette.normal = {
+                  clearColorSpec(), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface, 0.85F)};
+              palette.hover = {
+                  fixedColorSpec(rgbaHex(0xFFFFFFFF0D)), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)};
+              palette.pressed = {
+                  fixedColorSpec(rgbaHex(0xFFFFFFFF14)), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)};
+              palette.disabled = {
+                  clearColorSpec(), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface, Style::disabledAlpha)};
+              palette.selected = palette.normal;
+              button.setCustomPalette(std::move(palette));
             }
             button.setTabStop(false);
           },
@@ -222,10 +236,15 @@ namespace settings {
         .fillHeight = true,
         .width = ctx.width * scale,
         .height = 0.0F,
-        .configure = [scale, translucent = ctx.config.shell.settingsWindowTranslucent](ScrollView& scrollView) {
-          aurora::neon::applySidebarGlass(
-              scrollView, scale, translucent ? 0.52F : 0.96F, aurora::neon::EffectSurface::Settings
-          );
+        .configure = [scale](ScrollView& scrollView) {
+          scrollView.setFill(fixedColorSpec(rgbaHex(0x080C1ED9)));
+          if (Style::cardBordersEnabled()) {
+            scrollView.setBorder(fixedColorSpec(rgbaHex(0xFFFFFFFF14)), Style::borderWidth);
+          } else {
+            scrollView.clearBorder();
+          }
+          scrollView.setStyleRadius(16.0F * scale, 1.0F);
+          scrollView.setSoftness(1.0F);
         },
     });
 
@@ -248,8 +267,39 @@ namespace settings {
           std::move(orderedSections), *pack->layout.settings.sidebarOrder,
           [](SettingsSection section) { return std::string(settingsSectionId(section)); }
       );
+    } else {
+      const std::vector<std::string> defaultSidebarOrder{"home", "appearance", "desktop", "niri", "display", "keyboard"};
+      std::vector<SettingsSection> filtered;
+      for (const auto& section : orderedSections) {
+        const std::string id(settingsSectionId(section));
+        if (std::ranges::contains(defaultSidebarOrder, id)) {
+          filtered.push_back(section);
+        }
+      }
+      if (!filtered.empty()) {
+        orderedSections = aurora::config::applyPreferredOrder(
+            std::move(filtered), defaultSidebarOrder,
+            [](SettingsSection section) { return std::string(settingsSectionId(section)); }
+        );
+      }
     }
-    for (const auto& section : orderedSections) {
+    // --- filter to only the sections we want in the sidebar ---
+    // (the rest remain reachable via search or “Modo Avanzado”)
+    const std::vector<std::string_view> desiredIds = {
+        "home",
+        "appearance",
+        "desktop",
+        "niri",
+        "keyboard",
+        "plugins",
+    };
+    std::vector<SettingsSection> filtered;
+    for (const auto& s : orderedSections) {
+        if (std::find(desiredIds.begin(), desiredIds.end(), settingsSectionId(s)) != desiredIds.end())
+            filtered.push_back(s);
+    }
+    const auto& sectionsToShow = filtered;
+    for (const auto& section : sectionsToShow) {
       const std::string sectionId(settingsSectionId(section));
       const bool selected = showActiveTab
           && sectionId == *selectedSection

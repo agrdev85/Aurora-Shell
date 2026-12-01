@@ -33,7 +33,15 @@ namespace settings {
     }
 
     void styleGlassCard(Flex& card, float scale, ColorRole accent = ColorRole::Primary) {
-      aurora::neon::applyGlassCard(card, scale, 0.55F, accent, 0.36F, aurora::neon::EffectSurface::Settings);
+      (void)accent;
+      card.setFill(fixedColorSpec(rgbaHex(0xFFFFFFFF0A)));
+      if (Style::cardBordersEnabled()) {
+        card.setBorder(fixedColorSpec(rgbaHex(0xFFFFFFFF14)), Style::borderWidth);
+      } else {
+        card.clearBorder();
+      }
+      card.setStyleRadius(16.0F * scale, 1.0F);
+      card.setSoftness(1.0F);
       card.setDirection(FlexDirection::Vertical);
       card.setAlign(FlexAlign::Stretch);
       card.setGap(Style::spaceSm * scale);
@@ -68,7 +76,13 @@ namespace settings {
             button.setAlign(FlexAlign::Center);
             button.setFillWidth(true);
             aurora::neon::applyNavButton(button, scale, false, false, aurora::neon::EffectSurface::Settings);
-            aurora::neon::applyGlassTile(button, scale, 0.55F, ColorRole::Primary, false, aurora::neon::EffectSurface::Settings);
+            button.setFill(fixedColorSpec(rgbaHex(0xFFFFFFFF0A)));
+            if (Style::cardBordersEnabled()) {
+              button.setBorder(fixedColorSpec(rgbaHex(0xFFFFFFFF14)), Style::borderWidth);
+            } else {
+              button.clearBorder();
+            }
+            button.setStyleRadius(16.0F * scale, 1.0F);
           },
       });
     }
@@ -78,8 +92,8 @@ namespace settings {
       ring->setProgress(std::clamp(percent, 0.0F, 100.0F) / 100.0F);
       ring->setThickness(7.0F * scale);
       ring->setSize(72.0F * scale, 72.0F * scale);
-      ring->setFill(colorSpecFromRole(accent));
-      ring->setTrack(colorSpecFromRole(ColorRole::SurfaceContainerHighest, 0.55F));
+      ring->setFill(fixedColorSpec(rgbaHex(0x00E5FFFF)));
+      ring->setTrack(fixedColorSpec(rgbaHex(0xFFFFFFFF14)));
       return ring;
     }
 
@@ -149,7 +163,14 @@ namespace settings {
          .maxHeight = 120.0F * scale,
          .fillWidth = true,
          .configure = [scale](Flex& flex) {
-           aurora::neon::applyGlassCard(flex, scale, 0.60F, ColorRole::Tertiary, 0.42F, aurora::neon::EffectSurface::Settings);
+           flex.setFill(fixedColorSpec(rgbaHex(0xFFFFFFFF0A)));
+           if (Style::cardBordersEnabled()) {
+             flex.setBorder(fixedColorSpec(rgbaHex(0xFFFFFFFF14)), Style::borderWidth);
+           } else {
+             flex.clearBorder();
+           }
+           flex.setStyleRadius(16.0F * scale, 1.0F);
+           flex.setSoftness(1.0F);
            flex.setDirection(FlexDirection::Horizontal);
            flex.setAlign(FlexAlign::Center);
            flex.setJustify(FlexJustify::SpaceBetween);
@@ -159,7 +180,7 @@ namespace settings {
             ui::glyph({
                 .glyph = "aurora",
                 .glyphSize = Style::fontSizeHeader * 2.2F * scale,
-                .color = colorSpecFromRole(ColorRole::Primary),
+                .color = fixedColorSpec(rgbaHex(0x00E5FFFF)),
                 .configure = [scale](Glyph& glyph) {
                   glyph.setShadow(
                       fixedColorSpec(aurora::neon::neonAccentColor(ColorRole::Tertiary, 0.40F, 0.0F, aurora::neon::EffectSurface::Settings)), 0.0F, 1.4F * scale
@@ -287,7 +308,7 @@ namespace settings {
           ui::glyph({
               .glyph = connected ? "wifi" : "wifi-off",
               .glyphSize = Style::fontSizeHeader * scale,
-              .color = colorSpecFromRole(connected ? ColorRole::Primary : ColorRole::OnSurfaceVariant),
+              .color = connected ? fixedColorSpec(rgbaHex(0x00E5FFFF)) : colorSpecFromRole(ColorRole::OnSurfaceVariant),
           }),
           makeText(
               statusText, Style::fontSizeCaption * scale,
@@ -328,10 +349,10 @@ namespace settings {
 
       const std::vector<std::pair<std::string, std::string>> quick{
           {"appearance", i18n::tr("settings.home.cards.appearance")},
-          {"panels", i18n::tr("settings.navigation.sections.panels")},
-          {"plugins", i18n::tr("settings.navigation.sections.plugins")},
-          {"niri", i18n::tr("settings.navigation.sections.niri")},
-          {"network", i18n::tr("settings.navigation.sections.network")},
+          {"panels",     i18n::tr("settings.entities.bar.label", "name", "bar")},
+          {"widgets",    i18n::tr("settings.navigation.sections.widgets")},
+          {"niri",       i18n::tr("settings.navigation.sections.niri")},
+          {"network",    i18n::tr("settings.navigation.sections.network")},
       };
       auto quickGrid = ui::column(
           {.align = FlexAlign::Stretch, .gap = Style::spaceXs * scale, .fillWidth = true}

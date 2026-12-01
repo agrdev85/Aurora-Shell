@@ -1519,12 +1519,11 @@ std::unique_ptr<Flex> SettingsWindow::buildFilterRow(
     );
   }
 
-  auto advancedLabel = makeLabel(
-      i18n::tr("settings.badges.advanced"), Style::fontSizeBody * scale, colorSpecFromRole(ColorRole::OnSurfaceVariant),
+  filters->addChild(makeLabel(
+      "Modo Sencillo", Style::fontSizeBody * scale,
+      m_showAdvanced ? colorSpecFromRole(ColorRole::OnSurfaceVariant) : colorSpecFromRole(ColorRole::OnSurface),
       FontWeight::Normal
-  );
-  filters->addChild(std::move(advancedLabel));
-
+  ));
   filters->addChild(
       ui::toggle({
           .checked = m_showAdvanced,
@@ -1532,6 +1531,11 @@ std::unique_ptr<Flex> SettingsWindow::buildFilterRow(
           .onChange = [this](bool value) { setShowAdvanced(value); },
       })
   );
+  filters->addChild(makeLabel(
+      "Modo Avanzado", Style::fontSizeBody * scale,
+      m_showAdvanced ? fixedColorSpec(rgbaHex(0x00E5FFFF)) : colorSpecFromRole(ColorRole::OnSurfaceVariant),
+      FontWeight::Normal
+  ));
 
   auto overriddenLabel = makeLabel(
       i18n::tr("settings.window.filter-overridden"), Style::fontSizeBody * scale,
@@ -1637,7 +1641,7 @@ std::unique_ptr<Flex> SettingsWindow::buildBody(
   const VisualPackConfig::LayoutSettings defaultLayout;
   const auto& packLayout = visualPack != nullptr ? visualPack->layout.settings : defaultLayout;
   const bool showSidebar = packLayout.showSidebar.value_or(true);
-  const float sidebarWidth = static_cast<float>(packLayout.sidebarWidth.value_or(280));
+  const float sidebarWidth = static_cast<float>(packLayout.sidebarWidth.value_or(260));
 
   auto body = ui::row({
       .align = FlexAlign::Stretch,
@@ -2435,13 +2439,18 @@ void SettingsWindow::buildScene(std::uint32_t width, std::uint32_t height) {
     m_sceneRoot->setPopupContext(m_selectPopup.get());
   }
 
-  const float bgOpacity = cfg.shell.settingsWindowTranslucent ? 0.8F : 1.0F;
-
   auto bg = ui::box({
       .width = w,
       .height = h,
-      .configure = [bgOpacity, scale](Box& box) {
-        aurora::neon::applyWindowGlass(box, scale, bgOpacity, aurora::neon::EffectSurface::Settings);
+      .configure = [scale](Box& box) {
+        box.setFill(fixedColorSpec(rgbaHex(0x0A0F28BF)));
+        if (Style::cardBordersEnabled()) {
+          box.setBorder(fixedColorSpec(rgbaHex(0xFFFFFFFF14)), Style::borderWidth);
+        } else {
+          box.clearBorder();
+        }
+        box.setSoftness(1.0F);
+        box.setStyleRadius(16.0F * scale, 1.0F);
         box.setPosition(0.0F, 0.0F);
         box.setZIndex(-5);
       },
