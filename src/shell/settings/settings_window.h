@@ -219,6 +219,7 @@ private:
   );
   void openActionsMenu();
   void openConfigExportDialog();
+  void openImportConfigDialog();
   void openRestoreConfigDialog();
   void openBarWidgetAddPopup(const std::vector<std::string>& lanePath);
   // Request is taken by value because opening the popup can close the sheet that owns the forwarding control.

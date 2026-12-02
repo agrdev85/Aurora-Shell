@@ -4,7 +4,9 @@
 #include "config/atomic_file.h"
 #include "config/config_service.h"
 #include "config/config_types.h"
+#include "config/config_validate.h"
 #include "config/preset_manager.h"
+#include "config/toml.h"
 #include "core/deferred_call.h"
 #include "i18n/i18n.h"
 #include "notification/notifications.h"
@@ -48,6 +50,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <memory>
 #include <optional>
 #include <string>
@@ -341,20 +344,7 @@ void SettingsWindow::openActionsMenu() {
         if (m_actionsMenuPopup != nullptr) {
           m_actionsMenuPopup->close();
         }
-        DeferredCall::callLater([this] {
-          if (m_config == nullptr) {
-            return;
-          }
-          const auto configDir = std::filesystem::path(m_config->configDirPath());
-          const auto in = configDir / "import.aurora-preset.toml";
-          auto result = aurora::config::PresetManager::importPreset(configDir, in);
-          if (!result.ok) {
-            notify::error("Aurora", i18n::tr("settings.schema.system.presets.error"), result.message);
-            return;
-          }
-          notify::info("Aurora", i18n::tr("settings.schema.system.presets.imported"), result.message);
-          (void)process::runAsync({"aurora-shell", "msg", "config-reload"});
-        });
+        DeferredCall::callLater([this] { openImportConfigDialog(); });
         break;
       case kActionRestoreConfig:
         if (m_actionsMenuPopup != nullptr) {
@@ -380,9 +370,9 @@ void SettingsWindow::openActionsMenu() {
   );
   entries.push_back(
       {.id = kActionImportPreset,
-       .label = i18n::tr("settings.schema.system.presets.import"),
+       .label = i18n::tr("settings.window.import-config"),
        .enabled = true,
-       .glyph = "download"}
+       .glyph = "upload"}
   );
   entries.push_back(
       {.id = kActionRestoreConfig,
@@ -453,6 +443,87 @@ void SettingsWindow::openConfigExportDialog() {
           },
       }
   );
+}
+
+void SettingsWindow::openImportConfigDialog() {
+  if (m_config == nullptr) {
+    return;
+  }
+
+  FileDialogOptions options;
+  options.mode = FileDialogMode::Open;
+  options.title = i18n::tr("settings.window.import-config-title");
+  options.extensions = {".toml"};
+
+  const bool opened = FileDialog::open(std::move(options), [this](std::optional<std::filesystem::path> picked) {
+    if (!picked.has_value() || m_config == nullptr) {
+      return;
+    }
+
+    const auto path = *picked;
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(path, ec)) {
+      notify::error("Aurora", i18n::tr("settings.window.import-config-error"), path.string());
+      return;
+    }
+
+    bool isPreset = false;
+    try {
+      const auto table = toml::parse_file(path.string());
+      isPreset = table["aurora_preset"].as_table() != nullptr;
+    } catch (const toml::parse_error& error) {
+      notify::error("Aurora", i18n::tr("settings.window.import-config-error"), std::string(error.description()));
+      return;
+    }
+
+    const auto configDir = std::filesystem::path(m_config->configDirPath());
+    if (isPreset) {
+      auto result = aurora::config::PresetManager::importPreset(configDir, path);
+      if (!result.ok) {
+        notify::error("Aurora", i18n::tr("settings.window.import-config-error"), result.message);
+        return;
+      }
+      notify::info("Aurora", i18n::tr("settings.schema.system.presets.imported"), result.message);
+      (void)process::runAsync({"aurora-shell", "msg", "config-reload"});
+      return;
+    }
+
+    const auto diagnostics = aurora::config::validateConfigFile(path.string());
+    if (diagnostics.hasErrors()) {
+      notify::error(
+          "Aurora", i18n::tr("settings.window.import-config-error"),
+          diagnostics.entries.empty() ? path.string() : diagnostics.entries.front().describe()
+      );
+      return;
+    }
+
+    std::ifstream input(path, std::ios::binary);
+    if (!input) {
+      notify::error("Aurora", i18n::tr("settings.window.import-config-error"), path.string());
+      return;
+    }
+    const std::string content(
+        (std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>()
+    );
+
+    const auto settingsPath = std::filesystem::path(m_config->settingsTomlPath());
+    if (std::filesystem::is_regular_file(settingsPath, ec)) {
+      std::filesystem::copy_file(
+          settingsPath, settingsPath.string() + ".bak", std::filesystem::copy_options::overwrite_existing, ec
+      );
+    }
+    if (!writeTextFileAtomic(settingsPath, content)) {
+      notify::error("Aurora", i18n::tr("settings.window.import-config-error"), settingsPath.string());
+      return;
+    }
+
+    notify::info("Aurora", i18n::tr("settings.window.import-config-done"), settingsPath.string());
+    (void)process::runAsync({"aurora-shell", "msg", "config-reload"});
+  });
+
+  if (!opened) {
+    notify::error("Aurora", i18n::tr("settings.window.import-config-error"), {});
+  }
 }
 
 void SettingsWindow::openRestoreConfigDialog() {

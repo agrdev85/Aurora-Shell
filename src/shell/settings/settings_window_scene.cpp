@@ -2443,9 +2443,9 @@ void SettingsWindow::buildScene(std::uint32_t width, std::uint32_t height) {
       .width = w,
       .height = h,
       .configure = [scale](Box& box) {
-        box.setFill(fixedColorSpec(rgbaHex(0x0A0F28BF)));
+        box.setFill(fixedColorSpec(rgbaHex(0x0A0F284D)));
         if (Style::cardBordersEnabled()) {
-          box.setBorder(fixedColorSpec(rgbaHex(0xFFFFFFFF14)), Style::borderWidth);
+          box.setBorder(fixedColorSpec(rgbaHex(0xFFFFFF14)), Style::borderWidth);
         } else {
           box.clearBorder();
         }
@@ -2514,10 +2514,10 @@ void SettingsWindow::buildScene(std::uint32_t width, std::uint32_t height) {
   std::vector<BottomNavItem> bottomItems{
       {"appearance", i18n::tr("settings.navigation.sections.appearance"), "adjustments-horizontal"},
       {"dock",
-       i18n::tr("settings.navigation.sections.panels") + " · " + i18n::tr("settings.navigation.sections.dock"),
+       i18n::tr("settings.navigation.sections.panels") + " y " + i18n::tr("settings.navigation.sections.dock"),
        "layout-bottombar"},
       {"bar", i18n::tr("settings.navigation.groups.widgets"), "puzzle"},
-      {"niri", i18n::tr("settings.navigation.sections.niri"), "niri"},
+      {"niri", "Configuración de " + i18n::tr("settings.navigation.sections.niri"), "niri"},
       {"network",
        i18n::tr("settings.navigation.sections.network") + " · " + i18n::tr("settings.navigation.groups.bluetooth"),
         "wifi"},

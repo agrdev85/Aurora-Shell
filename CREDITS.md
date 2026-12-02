@@ -1,6 +1,12 @@
 # Credits
 
+Aurora Shell is a fork based on **Noctalia**, originally created by the **Noctalia team** (`noctalia-dev`). Thank you for the original project, its design, its architecture, and the generous open-source work that made Aurora possible.
+
 Aurora Shell is possible thanks to the incredible work of many open-source projects and contributors.
+
+## Upstream
+
+- **Noctalia** — Original project and upstream inspiration for Aurora. Aurora is an independent fork and is not endorsed by the Noctalia team.
 
 ## Design & Branding
 
@@ -58,12 +64,13 @@ External tools Aurora Shell integrates with at runtime when present:
 
 ## Special Thanks
 
+- The **Noctalia team** for creating Noctalia and sharing it as open source. Aurora exists because of their work.
 - The **Wayland** community for building the future of Linux desktop graphics
 - The **Niri**, **Hyprland**, **Sway**, **Labwc**, and **MangoWC** teams for their excellent Wayland compositors
 - All the contributors and users who have helped make Aurora Shell better
 
 ## License
 
-Aurora Shell is licensed under the MIT License. See [LICENSE](LICENSE) for details.
+Aurora Shell is licensed under the MIT License. The original copyright notice from Noctalia is preserved in [LICENSE](LICENSE). See that file for details.
 
 Each dependency listed above is governed by its own respective license. Please refer to their individual projects for licensing information.

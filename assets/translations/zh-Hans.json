@@ -5379,7 +5379,7 @@
   "settings.schema.system.presets.export": "Export preset",
   "settings.schema.system.presets.exported": "Preset exported",
   "settings.schema.system.presets.import": "Import preset",
-  "settings.schema.system.presets.import.description": "Import config/import.aurora-preset.toml as the active preset.",
+  "settings.schema.system.presets.import.description": "Pick a preset or configuration TOML file to import.",
   "settings.schema.system.presets.import.label": "Import preset",
   "settings.schema.system.presets.imported": "Preset imported",
   "settings.schema.system.presets.label": "Presets & backups",

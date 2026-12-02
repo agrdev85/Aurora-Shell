@@ -31,11 +31,15 @@
 
 # Aurora
 
+> **Aurora is a fork based on [Noctalia](https://github.com/noctalia-dev/noctalia), originally created by the Noctalia team (`noctalia-dev`).** Aurora would not exist without their work. Thank you to the entire Noctalia team for their great progress, ideas, and contribution to the Wayland desktop community.
+
 Aurora is a native Wayland desktop shell for people who want a polished, configurable Linux desktop without stitching together a separate bar, launcher, notification daemon, lock screen, wallpaper tool, and settings UI.
 
 It provides the shell layer around your compositor: bars, widgets, dock, launcher, control center, notifications, wallpaper, lock screen, session actions, clipboard history, OSDs, tray integration, and desktop widgets. The project is built directly on Wayland and OpenGL ES with no Qt or GTK dependency, so the UI, rendering, configuration, and IPC model are designed as one cohesive shell instead of a collection of unrelated panels and scripts.
 
 ## Why Aurora?
+
+Aurora keeps Noctalia's native C++23 implementation and overall goal of a cohesive, configurable shell built directly on Wayland, EGL, and OpenGL ES without Qt, QML, GTK, or Electron. The fork exists to evolve the visual design, configuration workflow, and desktop integration on top of that foundation.
 
 Most Wayland setups leave the desktop shell to a stack of small tools: one bar, another launcher, another notification daemon, a lock screen, a wallpaper daemon, scripts for session actions, and separate config formats for each piece. That can be flexible, but it also makes a complete desktop feel fragile and hard to keep visually consistent.
 
@@ -76,7 +80,9 @@ Bug reports, fixes, documentation updates, themes, and configuration examples ar
 
 ## Credits
 
-Thank you to the [contributors](https://github.com/AGRStudio/aurora-shell/graphs/contributors) and community members who test Aurora, report issues, share configurations, and help shape the project.
+Aurora is a fork of **Noctalia**, created by the Noctalia team (`noctalia-dev`). Thank you for the original project, its architecture, its design language, and the open-source foundation that made this fork possible.
+
+Thank you also to the [contributors](https://github.com/AGRStudio/aurora-shell/graphs/contributors) and community members who test Aurora, report issues, share configurations, and help shape the project.
 
 ## Donations
 

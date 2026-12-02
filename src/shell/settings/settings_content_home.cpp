@@ -34,9 +34,9 @@ namespace settings {
 
     void styleGlassCard(Flex& card, float scale, ColorRole accent = ColorRole::Primary) {
       (void)accent;
-      card.setFill(fixedColorSpec(rgbaHex(0xFFFFFFFF0A)));
+      card.setFill(fixedColorSpec(rgbaHex(0xFFFFFF0A)));
       if (Style::cardBordersEnabled()) {
-        card.setBorder(fixedColorSpec(rgbaHex(0xFFFFFFFF14)), Style::borderWidth);
+        card.setBorder(fixedColorSpec(rgbaHex(0xFFFFFF14)), Style::borderWidth);
       } else {
         card.clearBorder();
       }
@@ -76,9 +76,9 @@ namespace settings {
             button.setAlign(FlexAlign::Center);
             button.setFillWidth(true);
             aurora::neon::applyNavButton(button, scale, false, false, aurora::neon::EffectSurface::Settings);
-            button.setFill(fixedColorSpec(rgbaHex(0xFFFFFFFF0A)));
+            button.setFill(fixedColorSpec(rgbaHex(0xFFFFFF0A)));
             if (Style::cardBordersEnabled()) {
-              button.setBorder(fixedColorSpec(rgbaHex(0xFFFFFFFF14)), Style::borderWidth);
+              button.setBorder(fixedColorSpec(rgbaHex(0xFFFFFF14)), Style::borderWidth);
             } else {
               button.clearBorder();
             }
@@ -93,7 +93,7 @@ namespace settings {
       ring->setThickness(7.0F * scale);
       ring->setSize(72.0F * scale, 72.0F * scale);
       ring->setFill(fixedColorSpec(rgbaHex(0x00E5FFFF)));
-      ring->setTrack(fixedColorSpec(rgbaHex(0xFFFFFFFF14)));
+      ring->setTrack(fixedColorSpec(rgbaHex(0xFFFFFF14)));
       return ring;
     }
 
@@ -163,9 +163,9 @@ namespace settings {
          .maxHeight = 120.0F * scale,
          .fillWidth = true,
          .configure = [scale](Flex& flex) {
-           flex.setFill(fixedColorSpec(rgbaHex(0xFFFFFFFF0A)));
+           flex.setFill(fixedColorSpec(rgbaHex(0xFFFFFF0A)));
            if (Style::cardBordersEnabled()) {
-             flex.setBorder(fixedColorSpec(rgbaHex(0xFFFFFFFF14)), Style::borderWidth);
+             flex.setBorder(fixedColorSpec(rgbaHex(0xFFFFFF14)), Style::borderWidth);
            } else {
              flex.clearBorder();
            }

@@ -1,6 +1,7 @@
 #include "config/preset_manager.h"
 #include "i18n/i18n.h"
 #include "notification/notifications.h"
+#include "shell/dialogs/file_dialog.h"
 #include "shell/settings/settings_registry.h"
 #include "shell/settings/settings_registry_common.h"
 #include "system/process.h"
@@ -38,10 +39,22 @@ namespace settings::registry {
         ButtonSetting{
             .label = tr("settings.schema.system.presets.import"),
             .action = [configDir] {
-              const auto in = configDir / "import.aurora-preset.toml";
-              auto r = aurora::config::PresetManager::importPreset(configDir, in);
-              if (!r.ok) notify::error("Aurora", tr("settings.schema.system.presets.error"), r.message);
-              else { notify::info("Aurora", tr("settings.schema.system.presets.imported"), r.message); (void)process::runAsync({"aurora-shell","msg","config-reload"}); }
+              FileDialogOptions options;
+              options.mode = FileDialogMode::Open;
+              options.title = tr("settings.schema.system.presets.import");
+              options.extensions = {".toml"};
+              (void)FileDialog::open(std::move(options), [configDir](std::optional<std::filesystem::path> picked) {
+                if (!picked.has_value()) {
+                  return;
+                }
+                auto r = aurora::config::PresetManager::importPreset(configDir, *picked);
+                if (!r.ok) {
+                  notify::error("Aurora", tr("settings.schema.system.presets.error"), r.message);
+                  return;
+                }
+                notify::info("Aurora", tr("settings.schema.system.presets.imported"), r.message);
+                (void)process::runAsync({"aurora-shell", "msg", "config-reload"});
+              });
             },
             .glyph = "folder_open",
         },

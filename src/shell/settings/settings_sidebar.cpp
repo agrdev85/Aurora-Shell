@@ -130,9 +130,9 @@ namespace settings {
               palette.normal = {
                   clearColorSpec(), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface, 0.85F)};
               palette.hover = {
-                  fixedColorSpec(rgbaHex(0xFFFFFFFF0D)), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)};
+                  fixedColorSpec(rgbaHex(0xFFFFFF0D)), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)};
               palette.pressed = {
-                  fixedColorSpec(rgbaHex(0xFFFFFFFF14)), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)};
+                  fixedColorSpec(rgbaHex(0xFFFFFF14)), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)};
               palette.disabled = {
                   clearColorSpec(), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface, Style::disabledAlpha)};
               palette.selected = palette.normal;
@@ -237,9 +237,9 @@ namespace settings {
         .width = ctx.width * scale,
         .height = 0.0F,
         .configure = [scale](ScrollView& scrollView) {
-          scrollView.setFill(fixedColorSpec(rgbaHex(0x080C1ED9)));
+          scrollView.setFill(fixedColorSpec(rgbaHex(0x080C1E73)));
           if (Style::cardBordersEnabled()) {
-            scrollView.setBorder(fixedColorSpec(rgbaHex(0xFFFFFFFF14)), Style::borderWidth);
+            scrollView.setBorder(fixedColorSpec(rgbaHex(0xFFFFFF14)), Style::borderWidth);
           } else {
             scrollView.clearBorder();
           }
@@ -268,7 +268,8 @@ namespace settings {
           [](SettingsSection section) { return std::string(settingsSectionId(section)); }
       );
     } else {
-      const std::vector<std::string> defaultSidebarOrder{"home", "appearance", "desktop", "niri", "display", "keyboard"};
+      const std::vector<std::string> defaultSidebarOrder{
+          "home", "appearance", "desktop", "niri", "dock", "panels", "bar", "display", "keyboard"};
       std::vector<SettingsSection> filtered;
       for (const auto& section : orderedSections) {
         const std::string id(settingsSectionId(section));
