@@ -450,6 +450,30 @@ void ControlCenterPanel::onOpen(std::string_view context) {
   selectTab(tabFromContext(context), animateTabSwitch);
 }
 
+void ControlCenterPanel::onThemeChanged(bool /*settled*/) {
+  const float scale = contentScale();
+  const float opacity = panelCardOpacity();
+  if (m_rootLayout != nullptr) {
+    aurora::neon::applyPanelGlass(*m_rootLayout, scale, opacity);
+  }
+  if (m_sidebar != nullptr) {
+    aurora::neon::applySidebarGlass(*m_sidebar, scale, opacity);
+  }
+  if (m_contentTitle != nullptr) {
+    aurora::neon::applyTextGlow(*m_contentTitle, scale, ColorRole::Primary, 0.58F);
+  }
+  updateTabChrome(m_activeTab);
+  for (std::size_t i = 0; i < kTabCount; ++i) {
+    if (m_tabButtons[i] != nullptr) {
+      const bool selected = m_tabs[i] != nullptr && m_activeTab == kTabs[i].id;
+      aurora::neon::applyNavButton(*m_tabButtons[i], scale, selected, m_compact);
+    }
+  }
+  if (m_closeButton != nullptr) {
+    panel_button_style::configureHeaderIconButton(*m_closeButton, scale);
+  }
+}
+
 bool ControlCenterPanel::isContextActive(std::string_view context) const {
   return m_activeTab == tabFromContext(context);
 }

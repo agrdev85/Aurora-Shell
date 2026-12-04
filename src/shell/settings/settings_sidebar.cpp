@@ -38,10 +38,10 @@ namespace settings {
 
     void applyActiveNavStyle(Button& button, float scale) {
     (void)scale;
-    const ColorSpec fill = fixedColorSpec(rgbaHex(0x00BCD4FF));
-    const ColorSpec hover = fixedColorSpec(rgbaHex(0x00838FFF));
-    const ColorSpec border = fixedColorSpec(rgbaHex(0x00E5FFFF));
-    const ColorSpec label = colorSpecFromRole(ColorRole::OnSurface);
+    const ColorSpec fill = colorSpecFromRole(ColorRole::PrimaryContainer, 0.88F);
+    const ColorSpec hover = colorSpecFromRole(ColorRole::PrimaryContainer, 1.0F);
+    const ColorSpec border = colorSpecFromRole(ColorRole::Primary, 0.55F);
+    const ColorSpec label = colorSpecFromRole(ColorRole::OnPrimaryContainer);
     Button::ButtonPalette palette;
     palette.borderWidth = Style::buttonBordersEnabled() ? Style::borderWidth : 0.0F;
     palette.normal = {fill, border, label};
@@ -64,7 +64,7 @@ namespace settings {
       }
       auto item = ui::row({.align = FlexAlign::Stretch, .gap = 0.0F, .fillWidth = true});
       item->addChild(ui::box({
-          .fill = fixedColorSpec(rgbaHex(0x00E5FFFF)),
+          .fill = colorSpecFromRole(ColorRole::Primary),
           .width = 3.0F * scale,
       }));
       button->setFlexGrow(1.0F);

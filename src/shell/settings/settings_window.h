@@ -108,7 +108,7 @@ public:
 
   bool onPointerEvent(const PointerEvent& event);
   void onKeyboardEvent(const KeyboardEvent& event);
-  void onThemeChanged();
+  void onThemeChanged(bool settled);
   void setResolvedPalette(const aurora::theme::GeneratedPalette& generated, std::string_view mode);
   void onFontChanged();
   // Text size multiplier for the settings window and the popups it opens (its own, not the shell's).

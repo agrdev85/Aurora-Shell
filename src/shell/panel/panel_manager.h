@@ -161,6 +161,7 @@ public:
   // blur region. No-op when no panel is open.
   void onConfigReloaded();
   void onIconThemeChanged();
+  void onThemeChanged(bool settled);
   void focusArea(InputArea* area);
   InputDispatcher& inputDispatcher() noexcept { return m_inputDispatcher; }
   const InputDispatcher& inputDispatcher() const noexcept { return m_inputDispatcher; }

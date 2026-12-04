@@ -2443,9 +2443,9 @@ void SettingsWindow::buildScene(std::uint32_t width, std::uint32_t height) {
       .width = w,
       .height = h,
       .configure = [scale](Box& box) {
-        box.setFill(fixedColorSpec(rgbaHex(0x0A0F284D)));
+        box.setFill(colorSpecFromRole(ColorRole::SurfaceContainer, 0.30F));
         if (Style::cardBordersEnabled()) {
-          box.setBorder(fixedColorSpec(rgbaHex(0xFFFFFF14)), Style::borderWidth);
+          box.setBorder(colorSpecFromRole(ColorRole::Outline, 0.08F), Style::borderWidth);
         } else {
           box.clearBorder();
         }

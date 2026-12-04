@@ -64,6 +64,7 @@ public:
   void requestAnimationFrame(std::string_view id);
   void onConfigReloaded();
   void onIconThemeChanged();
+  void onThemeChanged(bool settled);
   void refresh();
   void setPanelClosedCallback(std::function<void()> callback);
 

@@ -666,6 +666,17 @@ void PersistentPanelHost::onIconThemeChanged() {
   }
 }
 
+void PersistentPanelHost::onThemeChanged(bool settled) {
+  for (auto& instance : m_instances) {
+    if (instance->panel != nullptr) {
+      instance->panel->onThemeChanged(settled);
+    }
+    if (instance->surface != nullptr) {
+      instance->surface->requestUpdate();
+    }
+  }
+}
+
 void PersistentPanelHost::refresh() {
   for (auto& instance : m_instances) {
     if (instance->surface != nullptr) {

@@ -37,6 +37,7 @@ public:
   virtual void onClose() {}
   virtual void onKeyboardFocusLost() {}
   virtual void onIconThemeChanged() {}
+  virtual void onThemeChanged(bool settled) { (void)settled; }
   virtual void scrollFocusedInputIntoView(InputArea* area) { (void)area; }
   virtual bool isContextActive(std::string_view context) const {
     (void)context;

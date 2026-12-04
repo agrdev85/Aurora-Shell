@@ -100,6 +100,7 @@ public:
   float preferredHeight() const override { return scaled(700.0F); }
   PanelPlacement panelPlacement() const noexcept override;
   bool showsSidebar() const noexcept { return m_showSidebar; }
+  void onThemeChanged(bool settled) override;
 
 private:
   void onPanelCardOpacityChanged(float opacity) override;

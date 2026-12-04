@@ -1295,10 +1295,14 @@ void Application::initAuxServicesAndHooks() {
     m_lockScreen.onThemeChanged();
     m_trayMenu.onThemeChanged();
     m_backdrop.onThemeChanged();
-    m_settingsWindow.onThemeChanged();
+    m_panelManager.onThemeChanged(/*settled=*/false);
+    m_settingsWindow.onThemeChanged(/*settled=*/false);
     scheduleGreeterAutoSync();
-    // Icons that follow the color scheme re-render once the palette settles, not on every fade frame.
-    if (!m_themeService.transitioning() && updateIconColorScheme()) {
+  });
+  m_themeService.setSettledCallback([this] {
+    m_panelManager.onThemeChanged(/*settled=*/true);
+    m_settingsWindow.onThemeChanged(/*settled=*/true);
+    if (updateIconColorScheme()) {
       refreshIconConsumers();
     }
   });

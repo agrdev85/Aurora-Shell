@@ -7,6 +7,7 @@
 #include "net/http_client.h"
 #include "tests/test_check.h"
 #include "theme/theme_service.h"
+#include "ui/palette.h"
 
 #include <cstdlib>
 #include <filesystem>
@@ -22,6 +23,7 @@ namespace {
     std::string mode;        // ThemeService::resolvedMode()
     std::string shellMode;   // ThemeService::resolvedShellMode()
     bool shellLight = false; // ThemeService::isLightMode()
+    Color surface;
   };
 
   Resolution resolve(const std::filesystem::path& overridesPath, std::string_view themeToml) {
@@ -46,6 +48,7 @@ namespace {
     result.mode = std::string(theme.resolvedMode());
     result.shellMode = std::string(theme.resolvedShellMode());
     result.shellLight = theme.isLightMode();
+    result.surface = palette.surface;
     return result;
   }
 
@@ -55,8 +58,8 @@ int main() {
   const std::filesystem::path root =
       std::filesystem::temp_directory_path() / ("aurora-theme-shell-mode-" + std::to_string(::getpid()));
   std::filesystem::remove_all(root);
-  std::filesystem::create_directories(root / "config" / "aurora");
-  std::filesystem::create_directories(root / "state" / "aurora");
+  std::filesystem::create_directories(root / "config" / "aurora-shell");
+  std::filesystem::create_directories(root / "state" / "aurora-shell");
   std::filesystem::create_directories(root / "data");
   ::setenv("AURORA_CONFIG_HOME", (root / "config").c_str(), 1);
   ::setenv("AURORA_STATE_HOME", (root / "state").c_str(), 1);
@@ -64,7 +67,7 @@ int main() {
 
   // ConfigService reads its persisted overrides from <state dir>/settings.toml, the same file
   // the settings GUI writes.
-  const std::filesystem::path overrides = root / "state" / "aurora" / "settings.toml";
+  const std::filesystem::path overrides = root / "state" / "aurora-shell" / "settings.toml";
   // follow: one mode drives Aurora and apps together.
   {
     const Resolution r = resolve(overrides, "[theme]\nmode = \"light\"\nshell_mode = \"follow\"\n");
@@ -99,6 +102,41 @@ int main() {
     TEST_CHECK(r.shellMode == "dark");
     TEST_CHECK(!r.shellLight);
     TEST_CHECK(r.appliedMode == "dark");
+  }
+
+  // Legacy palette_edits are dark-mode overrides and must not pin the light shell.
+  {
+    const Resolution r = resolve(
+        overrides, "[theme]\nmode = \"light\"\nsource = \"builtin\"\nbuiltin = \"Aurora\"\n"
+                   "[theme.palette_edits]\nsurface = \"#1e1e2e\"\n"
+    );
+    TEST_CHECK(r.shellLight);
+    TEST_CHECK(r.surface != hex("#1e1e2e"));
+  }
+
+  // Explicit light edits apply only to the light palette.
+  {
+    const Resolution r = resolve(
+        overrides, "[theme]\nmode = \"light\"\nsource = \"builtin\"\nbuiltin = \"Aurora\"\n"
+                   "[theme.palette_edits]\nsurface = \"#1e1e2e\"\n"
+                   "[theme.palette_edits_light]\nsurface = \"#f5f5f5\"\n"
+    );
+    TEST_CHECK(r.surface == hex("#f5f5f5"));
+  }
+
+  // Dark edits apply to the dark shell, and light edits do not leak into it.
+  {
+    const Resolution dark = resolve(
+        overrides, "[theme]\nmode = \"dark\"\nsource = \"builtin\"\nbuiltin = \"Aurora\"\n"
+                   "[theme.palette_edits]\nsurface = \"#101010\"\n"
+    );
+    TEST_CHECK(dark.surface == hex("#101010"));
+
+    const Resolution lightOnly = resolve(
+        overrides, "[theme]\nmode = \"dark\"\nsource = \"builtin\"\nbuiltin = \"Aurora\"\n"
+                   "[theme.palette_edits_light]\nsurface = \"#f5f5f5\"\n"
+    );
+    TEST_CHECK(lightOnly.surface != hex("#f5f5f5"));
   }
 
   std::filesystem::remove_all(root);

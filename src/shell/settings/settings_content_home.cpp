@@ -34,9 +34,9 @@ namespace settings {
 
     void styleGlassCard(Flex& card, float scale, ColorRole accent = ColorRole::Primary) {
       (void)accent;
-      card.setFill(fixedColorSpec(rgbaHex(0xFFFFFF0A)));
+      card.setFill(colorSpecFromRole(ColorRole::OnSurface, 0.04F));
       if (Style::cardBordersEnabled()) {
-        card.setBorder(fixedColorSpec(rgbaHex(0xFFFFFF14)), Style::borderWidth);
+        card.setBorder(colorSpecFromRole(ColorRole::Outline, 0.08F), Style::borderWidth);
       } else {
         card.clearBorder();
       }
@@ -76,9 +76,9 @@ namespace settings {
             button.setAlign(FlexAlign::Center);
             button.setFillWidth(true);
             aurora::neon::applyNavButton(button, scale, false, false, aurora::neon::EffectSurface::Settings);
-            button.setFill(fixedColorSpec(rgbaHex(0xFFFFFF0A)));
+            button.setFill(colorSpecFromRole(ColorRole::OnSurface, 0.04F));
             if (Style::cardBordersEnabled()) {
-              button.setBorder(fixedColorSpec(rgbaHex(0xFFFFFF14)), Style::borderWidth);
+              button.setBorder(colorSpecFromRole(ColorRole::Outline, 0.08F), Style::borderWidth);
             } else {
               button.clearBorder();
             }
@@ -92,8 +92,8 @@ namespace settings {
       ring->setProgress(std::clamp(percent, 0.0F, 100.0F) / 100.0F);
       ring->setThickness(7.0F * scale);
       ring->setSize(72.0F * scale, 72.0F * scale);
-      ring->setFill(fixedColorSpec(rgbaHex(0x00E5FFFF)));
-      ring->setTrack(fixedColorSpec(rgbaHex(0xFFFFFF14)));
+      ring->setFill(colorSpecFromRole(accent));
+      ring->setTrack(colorSpecFromRole(ColorRole::OnSurface, 0.08F));
       return ring;
     }
 
@@ -163,9 +163,9 @@ namespace settings {
          .maxHeight = 120.0F * scale,
          .fillWidth = true,
          .configure = [scale](Flex& flex) {
-           flex.setFill(fixedColorSpec(rgbaHex(0xFFFFFF0A)));
+           flex.setFill(colorSpecFromRole(ColorRole::OnSurface, 0.04F));
            if (Style::cardBordersEnabled()) {
-             flex.setBorder(fixedColorSpec(rgbaHex(0xFFFFFF14)), Style::borderWidth);
+             flex.setBorder(colorSpecFromRole(ColorRole::Outline, 0.08F), Style::borderWidth);
            } else {
              flex.clearBorder();
            }
@@ -180,7 +180,7 @@ namespace settings {
             ui::glyph({
                 .glyph = "aurora",
                 .glyphSize = Style::fontSizeHeader * 2.2F * scale,
-                .color = fixedColorSpec(rgbaHex(0x00E5FFFF)),
+                .color = colorSpecFromRole(ColorRole::Primary),
                 .configure = [scale](Glyph& glyph) {
                   glyph.setShadow(
                       fixedColorSpec(aurora::neon::neonAccentColor(ColorRole::Tertiary, 0.40F, 0.0F, aurora::neon::EffectSurface::Settings)), 0.0F, 1.4F * scale

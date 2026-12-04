@@ -26,6 +26,7 @@ namespace aurora::theme {
   class ThemeService {
   public:
     using ChangeCallback = std::function<void()>;
+    using SettledCallback = std::function<void()>;
     // Carries the resolved [theme].mode: the app-facing mode templates and the GTK color
     // scheme run in. Shell-facing consumers read resolvedShellMode()/isLightMode().
     using ResolvedCallback = std::function<void(const GeneratedPalette&, std::string_view)>;
@@ -56,6 +57,7 @@ namespace aurora::theme {
     bool transitioning() const noexcept { return m_transitionAnimId != 0; }
 
     void setChangeCallback(ChangeCallback callback);
+    void setSettledCallback(SettledCallback callback);
     void setResolvedCallback(ResolvedCallback callback);
 
     void registerIpc(IpcService& ipc);
@@ -128,6 +130,7 @@ namespace aurora::theme {
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
 
     ChangeCallback m_changeCallback;
+    SettledCallback m_settledCallback;
     ResolvedCallback m_resolvedCallback;
     // External template/hooks callbacks are delayed until the shell palette is
     // applied, and deferred callbacks must be able to drop stale resolves.

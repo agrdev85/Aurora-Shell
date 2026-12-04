@@ -1950,6 +1950,7 @@ struct ThemeConfig {
   std::string customPalette;
   std::string paletteCopyName;
   std::unordered_map<std::string, std::string> paletteEdits;
+  std::unordered_map<std::string, std::string> paletteEditsLight;
   std::string wallpaperScheme = "m3-content";
   ThemeMode mode = ThemeMode::Dark;
   ShellThemeMode shellMode = ShellThemeMode::Follow;

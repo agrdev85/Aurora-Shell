@@ -1329,7 +1329,16 @@ void SettingsWindow::onKeyboardEvent(const KeyboardEvent& event) {
   }
 }
 
-void SettingsWindow::onThemeChanged() { requestRedraw(); }
+void SettingsWindow::onThemeChanged(bool settled) {
+  if (!isOpen()) {
+    return;
+  }
+  requestRedraw();
+  if (settled) {
+    m_rebuildRequested = true;
+    m_surface->requestLayout();
+  }
+}
 
 void SettingsWindow::requestRedraw() {
   if (isOpen()) {

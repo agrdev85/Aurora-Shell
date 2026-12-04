@@ -110,17 +110,20 @@ namespace settings::registry {
           },
           "palette editor copy create duplicate custom name"
       ));
+      const bool light = isResolvedLightTheme();
+      const auto& edits = light ? cfg.theme.paletteEditsLight : cfg.theme.paletteEdits;
+      const std::string editsKey = light ? "palette_edits_light" : "palette_edits";
       for (const auto& editorRole : kPaletteEditorRoles) {
         const std::string token(editorRole.token);
-        const auto edit = cfg.theme.paletteEdits.find(token);
-        const std::string selected = edit != cfg.theme.paletteEdits.end()
+        const auto edit = edits.find(token);
+        const std::string selected = edit != edits.end()
                                          ? edit->second
                                          : colorSpecToConfigString(fixedColorSpec(colorForRole(editorRole.role)));
         entries.push_back(makeEntry(
             SettingsSection::Appearance, "palette-studio",
             tr("settings.schema.appearance.palette-role", "role", tr(editorRole.labelKey)),
             tr("settings.schema.appearance.palette-edit.description"),
-            {"theme", "palette_edits", token},
+            {"theme", editsKey, token},
             ColorSpecPickerSetting{
                 .roles = {editorRole.role},
                 .selectedValue = selected,

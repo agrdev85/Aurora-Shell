@@ -270,6 +270,7 @@ namespace aurora::config::schema {
         field(&ThemeConfig::customPalette, "custom_palette"),
         field(&ThemeConfig::paletteCopyName, "palette_copy_name"),
         field(&ThemeConfig::paletteEdits, "palette_edits"),
+        field(&ThemeConfig::paletteEditsLight, "palette_edits_light"),
         field(&ThemeConfig::wallpaperScheme, "wallpaper_scheme"),
         enumField(&ThemeConfig::mode, "mode", kThemeModes),
         enumField(&ThemeConfig::shellMode, "shell_mode", kShellThemeModes),

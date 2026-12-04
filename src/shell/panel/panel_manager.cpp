@@ -2083,6 +2083,15 @@ void PanelManager::onIconThemeChanged() {
   m_surface->requestUpdate();
 }
 
+void PanelManager::onThemeChanged(bool settled) {
+  m_persistentHost.onThemeChanged(settled);
+  if (!isOpen() || m_activePanel == nullptr || m_surface == nullptr) {
+    return;
+  }
+  m_activePanel->onThemeChanged(settled);
+  m_surface->requestUpdate();
+}
+
 void PanelManager::focusArea(InputArea* area) {
   if (!isOpen() || m_sceneRoot == nullptr) {
     return;

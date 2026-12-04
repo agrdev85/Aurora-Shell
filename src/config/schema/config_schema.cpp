@@ -107,7 +107,7 @@ namespace aurora::config::schema {
       return path.size() <= 3;
     }
 
-    if (section == "theme" && path.size() >= 2 && path[1] == "palette_edits") {
+    if (section == "theme" && path.size() >= 2 && (path[1] == "palette_edits" || path[1] == "palette_edits_light")) {
       return path.size() <= 3;
     }
 

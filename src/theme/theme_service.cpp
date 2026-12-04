@@ -47,23 +47,29 @@ namespace aurora::theme {
       std::string shellMode;
     };
 
-    void applyPaletteEdits(GeneratedPalette& palette, const std::unordered_map<std::string, std::string>& edits) {
+    void applyPaletteEdits(GeneratedPalette& palette, const ThemeConfig& cfg) {
       const auto channel = [](float value) {
         return static_cast<std::uint32_t>(std::lround(std::clamp(value, 0.0F, 1.0F) * 255.0F));
       };
-      for (const auto& [role, raw] : edits) {
-        if (role.empty() || raw.empty()) {
-          continue;
+      const auto apply = [&](auto& tokens, const auto& edits) {
+        for (const auto& [role, raw] : edits) {
+          if (role.empty() || raw.empty()) {
+            continue;
+          }
+          const auto color = resolveColorSpec(colorSpecFromConfigString(raw));
+          const std::uint32_t argb = 0xff000000U | (channel(color.r) << 16U) | (channel(color.g) << 8U)
+                                   | channel(color.b);
+          if (auto it = tokens.find(role); it != tokens.end()) {
+            it->second = argb;
+          }
         }
-        const auto color = resolveColorSpec(colorSpecFromConfigString(raw));
-        const std::uint32_t argb = 0xff000000U | (channel(color.r) << 16U) | (channel(color.g) << 8U)
-                                 | channel(color.b);
-        if (auto it = palette.dark.find(role); it != palette.dark.end()) {
-          it->second = argb;
-        }
-        if (auto it = palette.light.find(role); it != palette.light.end()) {
-          it->second = argb;
-        }
+      };
+      // Legacy behavior: palette_edits applies to both modes. palette_edits_light, when present,
+      // overrides the light map so light can be tuned independently.
+      apply(palette.dark, cfg.paletteEdits);
+      apply(palette.light, cfg.paletteEdits);
+      if (!cfg.paletteEditsLight.empty()) {
+        apply(palette.light, cfg.paletteEditsLight);
       }
     }
 
@@ -263,6 +269,8 @@ namespace aurora::theme {
   std::string_view ThemeService::resolvedMode() const noexcept { return m_isLightMode ? "light" : "dark"; }
 
   void ThemeService::setChangeCallback(ChangeCallback callback) { m_changeCallback = std::move(callback); }
+
+  void ThemeService::setSettledCallback(SettledCallback callback) { m_settledCallback = std::move(callback); }
 
   void ThemeService::setResolvedCallback(ResolvedCallback callback) { m_resolvedCallback = std::move(callback); }
 
@@ -539,19 +547,18 @@ namespace aurora::theme {
     if (m_config.config().accessibility.highContrast) {
       applyHighContrast(resolved->generated);
     }
-    applyPaletteEdits(resolved->generated, cfg.paletteEdits);
+    applyPaletteEdits(resolved->generated, cfg);
 
-    if (cfg.pureBlackDark || m_config.config().accessibility.highContrast || !cfg.paletteEdits.empty()) {
-      if (resolved->shellMode != "light") {
-        resolved->palette = mapGeneratedPaletteMode(resolved->generated.dark);
-      } else {
-        resolved->palette = mapGeneratedPaletteMode(resolved->generated.light);
-      }
+    if (resolved->shellMode != "light") {
+      resolved->palette = mapGeneratedPaletteMode(resolved->generated.dark);
+    } else {
+      resolved->palette = mapGeneratedPaletteMode(resolved->generated.light);
     }
 
     queueResolvedCallback(resolved->generated, resolved->mode);
     m_isLightMode = resolved->mode == "light";
     m_isShellLightMode = resolved->shellMode == "light";
+    setResolvedThemeLight(m_isShellLightMode);
 
     if (animate) {
       setResolvedThemeLight(m_isShellLightMode);
@@ -575,6 +582,9 @@ namespace aurora::theme {
         m_changeCallback();
       }
       flushResolvedCallback(/*defer=*/false);
+      if (m_settledCallback) {
+        m_settledCallback();
+      }
     }
     rescheduleAutoTimer();
   }
@@ -644,6 +654,9 @@ namespace aurora::theme {
       m_changeCallback();
     }
     flushResolvedCallback(deferResolvedCallback);
+    if (m_settledCallback) {
+      m_settledCallback();
+    }
   }
 
   void ThemeService::tickTransition() {
@@ -745,7 +758,7 @@ namespace aurora::theme {
       return fail("No se pudo leer la paleta activa");
     }
 
-    applyPaletteEdits(*source, cfg.paletteEdits);
+    applyPaletteEdits(*source, cfg);
     if (!saveCustomPaletteFromGenerated(name, *source, errorOut)) {
       return false;
     }
