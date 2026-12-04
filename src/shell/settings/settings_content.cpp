@@ -1253,6 +1253,8 @@ namespace settings {
               return nullptr;
             } else if constexpr (std::is_same_v<T, NotificationFiltersSetting>) {
               return nullptr;
+            } else if constexpr (std::is_same_v<T, ControlCenterNavItemsSetting>) {
+              return nullptr;
             } else if constexpr (std::is_same_v<T, ButtonSetting>) {
               if (control.glyph.empty()) {
                 return ui::button({
@@ -1550,6 +1552,8 @@ namespace settings {
           factory.makeStringMapBlock(*activeGroupBody, entry, *map);
         } else if (const auto* shortcuts = std::get_if<ShortcutListSetting>(&entry.control)) {
           factory.makeShortcutListBlock(*activeGroupBody, entry, *shortcuts);
+        } else if (const auto* navItems = std::get_if<ControlCenterNavItemsSetting>(&entry.control)) {
+          factory.makeControlCenterNavItemsBlock(*activeGroupBody, entry, *navItems);
         } else if (const auto* keybindList = std::get_if<KeybindListSetting>(&entry.control)) {
           if (activeKeybindRow == nullptr || activeKeybindRowCount >= kKeybindsPerRow) {
             auto row = ui::row({

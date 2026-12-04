@@ -51,6 +51,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <sstream>
 #include <memory>
 #include <optional>
 #include <string>
@@ -3258,6 +3259,168 @@ void SettingsWindow::saveConfigExport(
 
   if (!opened) {
     m_statusMessage = i18n::tr("settings.errors.export-config");
+    m_statusIsError = true;
+    requestSceneRebuild();
+  }
+}
+
+void SettingsWindow::openThemeExportDialog() {
+  if (m_surface == nullptr || m_config == nullptr) return;
+  FileDialogOptions options;
+  options.mode = FileDialogMode::Save;
+  options.title = "Exportar theme.toml";
+  options.defaultFilename = "aurora-theme.toml";
+  options.extensions = {".toml"};
+  const bool opened = FileDialog::open(std::move(options), [this](std::optional<std::filesystem::path> picked) {
+    if (!picked.has_value() || m_config == nullptr) return;
+    const auto& cfg = m_config->config();
+    toml::table root;
+    // [theme]
+    {
+      toml::table t;
+      t.insert_or_assign("mode", std::string(enumToKey(kThemeModes, cfg.theme.mode)));
+      t.insert_or_assign("shell_mode", std::string(enumToKey(kShellThemeModes, cfg.theme.shellMode)));
+      t.insert_or_assign("source", std::string(enumToKey(kPaletteSources, cfg.theme.source)));
+      t.insert_or_assign("builtin", cfg.theme.builtinPalette);
+      t.insert_or_assign("community_palette", cfg.theme.communityPalette);
+      t.insert_or_assign("custom_palette", cfg.theme.customPalette);
+      t.insert_or_assign("wallpaper_scheme", cfg.theme.wallpaperScheme);
+      t.insert_or_assign("pure_black_dark", cfg.theme.pureBlackDark);
+      t.insert_or_assign("sync_color_scheme", cfg.theme.syncColorScheme);
+      t.insert_or_assign("terminal_colors", std::string(enumToKey(kTerminalColorsOptions, cfg.theme.terminalColors)));
+      if (!cfg.theme.paletteEdits.empty()) {
+        toml::table edits;
+        for (const auto& [k,v] : cfg.theme.paletteEdits) edits.insert_or_assign(k, v);
+        t.insert_or_assign("palette_edits", std::move(edits));
+      }
+      if (!cfg.theme.paletteEditsLight.empty()) {
+        toml::table edits;
+        for (const auto& [k,v] : cfg.theme.paletteEditsLight) edits.insert_or_assign(k, v);
+        t.insert_or_assign("palette_edits_light", std::move(edits));
+      }
+      root.insert_or_assign("theme", std::move(t));
+    }
+    // [visual_pack.effect_overrides]
+    {
+      const auto& e = cfg.visualPack.effectOverrides;
+      toml::table eo;
+      auto putf=[&](const char* k, std::optional<float> v){ if (v.has_value()) eo.insert_or_assign(k, static_cast<double>(*v)); };
+      auto putb=[&](const char* k, std::optional<bool> v){ if (v.has_value()) eo.insert_or_assign(k, *v); };
+      putb("enabled", e.enabled); if (e.activePreset.has_value()) eo.insert_or_assign("active_preset", *e.activePreset);
+      putf("master_intensity", e.masterIntensity); putf("glow_intensity", e.glowIntensity); putf("glow_size", e.glowSize);
+      if (e.glowColor.has_value()) eo.insert_or_assign("glow_color", colorSpecToConfigString(*e.glowColor));
+      putf("wash_intensity", e.washIntensity); putf("wash_size", e.washSize);
+      if (e.washColor.has_value()) eo.insert_or_assign("wash_color", colorSpecToConfigString(*e.washColor));
+      putb("text_glow_enabled", e.textGlowEnabled); putf("text_glow_intensity", e.textGlowIntensity);
+      putb("nav_glow_enabled", e.navGlowEnabled); putf("glass_intensity", e.glassIntensity); putf("glass_opacity", e.glassOpacity);
+      putf("border_alpha", e.borderAlpha); putf("border_width", e.borderWidth); putf("radius_scale", e.radiusScale);
+      putf("softness", e.softness); putf("hue_shift", e.hueShift); putf("saturation", e.saturation); putf("lightness", e.lightness);
+      toml::table vp; vp.insert_or_assign("effect_overrides", std::move(eo));
+      root.insert_or_assign("visual_pack", std::move(vp));
+    }
+    // [control_center.navigation]
+    {
+      const auto& n = cfg.controlCenter.navigation;
+      toml::table nav;
+      nav.insert_or_assign("enabled", n.enabled);
+      nav.insert_or_assign("position", std::string(enumToKey(kControlCenterNavPositions, n.position)));
+      nav.insert_or_assign("mode", std::string(enumToKey(kControlCenterSidebarModes, n.mode)));
+      nav.insert_or_assign("show_labels", n.showLabels);
+      nav.insert_or_assign("icon_size", static_cast<double>(n.iconSize));
+      nav.insert_or_assign("label_size", static_cast<double>(n.labelSize));
+      nav.insert_or_assign("background_opacity", static_cast<double>(n.backgroundOpacity));
+      nav.insert_or_assign("icon_pack", n.iconPack);
+      if (n.backgroundColor.has_value()) nav.insert_or_assign("background", colorSpecToConfigString(*n.backgroundColor));
+      if (n.borderColor.has_value()) nav.insert_or_assign("border", colorSpecToConfigString(*n.borderColor));
+      if (n.textColor.has_value()) nav.insert_or_assign("text_color", colorSpecToConfigString(*n.textColor));
+      if (n.activeColor.has_value()) nav.insert_or_assign("active_color", colorSpecToConfigString(*n.activeColor));
+      toml::array items;
+      for (const auto& item : n.items) {
+        toml::table it;
+        it.insert_or_assign("id", item.id);
+        if (!item.glyph.empty()) it.insert_or_assign("glyph", item.glyph);
+        if (!item.label.empty()) it.insert_or_assign("label", item.label);
+        it.insert_or_assign("visible", item.visible);
+        if (item.iconSize > 0.0F) it.insert_or_assign("icon_size", static_cast<double>(item.iconSize));
+        if (item.labelSize > 0.0F) it.insert_or_assign("label_size", static_cast<double>(item.labelSize));
+        if (item.color.has_value()) it.insert_or_assign("color", colorSpecToConfigString(*item.color));
+        items.push_back(std::move(it));
+      }
+      nav.insert_or_assign("items", std::move(items));
+      toml::table cc; cc.insert_or_assign("navigation", std::move(nav));
+      root.insert_or_assign("control_center", std::move(cc));
+    }
+    std::ostringstream ss; ss << root;
+    std::error_code ec;
+    std::filesystem::create_directories(picked->parent_path(), ec);
+    if (!writeTextFileAtomic(*picked, ss.str())) {
+      m_statusMessage = "Error al exportar theme.toml";
+      m_statusIsError = true;
+      requestSceneRebuild();
+      return;
+    }
+    m_statusMessage = "theme.toml exportado";
+    m_statusIsError = false;
+    requestSceneRebuild();
+  });
+  if (!opened) {
+    m_statusMessage = "Error al exportar theme.toml";
+    m_statusIsError = true;
+    requestSceneRebuild();
+  }
+}
+
+void SettingsWindow::openThemeImportDialog() {
+  if (m_config == nullptr) return;
+  FileDialogOptions options;
+  options.mode = FileDialogMode::Open;
+  options.title = "Importar theme.toml";
+  options.extensions = {".toml"};
+  const bool opened = FileDialog::open(std::move(options), [this](std::optional<std::filesystem::path> picked) {
+    if (!picked.has_value() || m_config == nullptr) return;
+    toml::table imported;
+    try { imported = toml::parse_file(picked->string()); }
+    catch (const toml::parse_error& e) {
+      notify::error("Aurora", "Error al importar theme.toml", e.what());
+      return;
+    }
+    const auto configDir = m_config->configDirPath();
+    if (configDir.empty()) return;
+    std::error_code ec;
+    std::filesystem::create_directories(configDir, ec);
+    const auto themePath = std::filesystem::path(configDir) / "theme.toml";
+    const auto backupPath = std::filesystem::path(configDir) / "theme.toml.bak";
+    if (std::filesystem::exists(themePath, ec)) std::filesystem::copy_file(themePath, backupPath, std::filesystem::copy_options::overwrite_existing, ec);
+    std::ostringstream ss; ss << imported;
+    if (!writeTextFileAtomic(themePath, ss.str())) {
+      notify::error("Aurora", "Error al importar theme.toml", themePath.string());
+      return;
+    }
+    // Clear covered keys in settings.toml so imported theme is effective after restart.
+    std::vector<std::vector<std::string>> clear;
+    auto clearTable = [&](const toml::table& t, std::vector<std::string> base, auto&& self) -> void {
+      for (const auto& [k, node] : t) {
+        auto p = base; p.push_back(std::string(k.str()));
+        if (node.is_table()) self(*node.as_table(), p, self);
+        else clear.push_back(p);
+      }
+    };
+    if (const auto* t = imported["theme"].as_table()) clearTable(*t, {"theme"}, clearTable);
+    if (const auto* vp = imported["visual_pack"].as_table()) {
+      if (const auto* eo = (*vp)["effect_overrides"].as_table()) clearTable(*eo, {"visual_pack","effect_overrides"}, clearTable);
+    }
+    if (const auto* cc = imported["control_center"].as_table()) {
+      if (const auto* nav = (*cc)["navigation"].as_table()) clearTable(*nav, {"control_center","navigation"}, clearTable);
+      if (const auto* nav = (*cc)["bottom_nav"].as_table()) clearTable(*nav, {"control_center","navigation"}, clearTable);
+    }
+    bool changed = false;
+    m_config->clearOverrides(clear, &changed);
+    m_statusMessage = "theme.toml importado (persistente tras reiniciar)";
+    m_statusIsError = false;
+    requestSceneRebuild();
+  });
+  if (!opened) {
+    m_statusMessage = "Error al importar theme.toml";
     m_statusIsError = true;
     requestSceneRebuild();
   }

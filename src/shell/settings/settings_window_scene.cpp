@@ -770,6 +770,8 @@ settings::RegistryEnvironment SettingsWindow::buildRegistryEnvironment() const {
   if (m_config != nullptr) {
     env.stateDirPath = std::filesystem::path(m_config->settingsTomlPath()).parent_path();
     env.openRestoreDialog = [this] { const_cast<SettingsWindow*>(this)->openRestoreConfigDialog(); };
+    env.openThemeExportDialog = [this] { const_cast<SettingsWindow*>(this)->openThemeExportDialog(); };
+    env.openThemeImportDialog = [this] { const_cast<SettingsWindow*>(this)->openThemeImportDialog(); };
   }
   env.niriOverviewTypeToLaunchSupported = (m_wayland != nullptr && compositors::isNiri());
   env.umbrielOverviewTypeToLaunchSupported = (m_wayland != nullptr && compositors::isUmbriel());
@@ -1533,7 +1535,7 @@ std::unique_ptr<Flex> SettingsWindow::buildFilterRow(
   );
   filters->addChild(makeLabel(
       "Modo Avanzado", Style::fontSizeBody * scale,
-      m_showAdvanced ? fixedColorSpec(rgbaHex(0x00E5FFFF)) : colorSpecFromRole(ColorRole::OnSurfaceVariant),
+      m_showAdvanced ? colorSpecFromRole(ColorRole::Primary) : colorSpecFromRole(ColorRole::OnSurfaceVariant),
       FontWeight::Normal
   ));
 
@@ -2445,7 +2447,7 @@ void SettingsWindow::buildScene(std::uint32_t width, std::uint32_t height) {
       .configure = [scale](Box& box) {
         box.setFill(colorSpecFromRole(ColorRole::SurfaceContainer, 0.30F));
         if (Style::cardBordersEnabled()) {
-          box.setBorder(colorSpecFromRole(ColorRole::Outline, 0.08F), Style::borderWidth);
+          box.setBorder(colorSpecFromRole(ColorRole::OutlineVariant, 0.08F), Style::borderWidth);
         } else {
           box.clearBorder();
         }

@@ -221,6 +221,8 @@ private:
   void openConfigExportDialog();
   void openImportConfigDialog();
   void openRestoreConfigDialog();
+  void openThemeExportDialog();
+  void openThemeImportDialog();
   void openBarWidgetAddPopup(const std::vector<std::string>& lanePath);
   // Request is taken by value because opening the popup can close the sheet that owns the forwarding control.
   void openSearchPickerPopup(settings::SearchPickerOpenRequest request);

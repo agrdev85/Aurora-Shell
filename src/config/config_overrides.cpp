@@ -677,6 +677,23 @@ namespace {
               array.push_back(std::move(serialized));
             }
             table.insert_or_assign(key, std::move(array));
+          } else if constexpr (std::is_same_v<T, std::vector<ControlCenterNavItemConfig>>) {
+            toml::array array;
+            for (const auto& item : concrete) {
+              if (item.id.empty()) {
+                continue;
+              }
+              toml::table row;
+              row.insert_or_assign("id", item.id);
+              if (!item.glyph.empty()) row.insert_or_assign("glyph", item.glyph);
+              if (!item.label.empty()) row.insert_or_assign("label", item.label);
+              row.insert_or_assign("visible", item.visible);
+              if (item.iconSize > 0.0F) row.insert_or_assign("icon_size", static_cast<double>(item.iconSize));
+              if (item.labelSize > 0.0F) row.insert_or_assign("label_size", static_cast<double>(item.labelSize));
+              if (item.color.has_value()) row.insert_or_assign("color", colorSpecToConfigString(*item.color));
+              array.push_back(std::move(row));
+            }
+            table.insert_or_assign(key, std::move(array));
           } else {
             table.insert_or_assign(key, concrete);
           }

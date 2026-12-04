@@ -1,5 +1,6 @@
 #pragma once
 
+#include "config/config_types.h"
 #include "render/animation/animation_manager.h"
 #include "shell/control_center/control_center_services.h"
 #include "shell/control_center/tab.h"
@@ -201,6 +202,8 @@ private:
   DependencyService* m_dependencies = nullptr;
   bool m_compact = false;
   bool m_showSidebar = true;
+  ControlCenterNavPosition m_navPosition = ControlCenterNavPosition::Left;
+  bool m_showNavLabels = true;
   bool m_hasPowerServices = false;
   bool m_mprisRefreshScheduled = false;
   std::chrono::steady_clock::time_point m_lastMprisRefreshAt;

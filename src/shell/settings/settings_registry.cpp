@@ -201,7 +201,7 @@ namespace settings {
     registry::addPanelSettings(entries, cfg);
     registry::addLauncherSettings(entries, cfg);
     registry::addClipboardAndWallpaperPanelSettings(entries, cfg);
-    registry::addControlCenterSettings(entries, cfg);
+    registry::addControlCenterSettings(entries, cfg, env);
     registry::addDesktopSettings(entries, cfg);
     registry::addSecuritySettings(entries, cfg);
     registry::addLockScreenSettings(entries, cfg, env);

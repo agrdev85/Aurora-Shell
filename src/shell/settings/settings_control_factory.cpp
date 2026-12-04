@@ -1547,4 +1547,73 @@ namespace settings {
     section.addChild(std::move(block));
   }
 
+  void SettingsControlFactory::makeControlCenterNavItemsBlock(
+      Flex& section, const SettingEntry& entry, const ControlCenterNavItemsSetting& nav
+  ) {
+    auto& ctx = m_ctx;
+    const float scale = m_scale;
+    const bool overridden = (ctx.configService != nullptr && ctx.configService->hasEffectiveOverride(entry.path));
+    auto block = makeCollectionBlock(entry, overridden);
+    auto items = std::make_shared<std::vector<ControlCenterNavItemConfig>>(nav.items);
+
+    auto rebuild = [ctx, entry, items]() {
+      ctx.setOverride(entry.path, *items);
+      ctx.requestRebuild();
+    };
+
+    for (std::size_t i = 0; i < items->size(); ++i) {
+      auto row = ui::column({.align = FlexAlign::Stretch, .gap = Style::spaceXs * scale, .fillWidth = true});
+      auto top = ui::row({.align = FlexAlign::Center, .gap = Style::spaceXs * scale, .fillWidth = true});
+      top->addChild(makeLabel((*items)[i].id.empty() ? std::string("item") : (*items)[i].id,
+                              Style::fontSizeCaption * scale, colorSpecFromRole(ColorRole::OnSurfaceVariant), FontWeight::Bold));
+      { auto sp = ui::spacer(); sp->setFlexGrow(1.0F); top->addChild(std::move(sp)); }
+      auto mkBtn = [&](const char* glyph, std::function<void()> onClick) {
+        top->addChild(ui::button({.glyph = glyph, .fontSize = Style::fontSizeCaption * scale, .glyphSize = Style::fontSizeCaption * scale,
+                                  .variant = ButtonVariant::Ghost, .minWidth = Style::controlHeightSm * scale,
+                                  .minHeight = Style::controlHeightSm * scale, .onClick = std::move(onClick)}));
+      };
+      mkBtn("arrow-up", [items, i, rebuild] { if (i > 0) { std::swap((*items)[i - 1], (*items)[i]); rebuild(); } });
+      mkBtn("arrow-down", [items, i, rebuild] { if (i + 1 < items->size()) { std::swap((*items)[i], (*items)[i + 1]); rebuild(); } });
+      mkBtn("trash", [items, i, rebuild] { items->erase(items->begin() + static_cast<std::ptrdiff_t>(i)); rebuild(); });
+      row->addChild(std::move(top));
+
+      auto fields = ui::row({.align = FlexAlign::Center, .gap = Style::spaceXs * scale, .fillWidth = true});
+      auto glyphIn = ui::input({.placeholder = "glyph", .fontSize = Style::fontSizeBody * scale,
+                                .controlHeight = Style::controlHeightSm * scale, .horizontalPadding = Style::spaceSm * scale,
+                                .width = 120.0F * scale, .height = Style::controlHeightSm * scale});
+      glyphIn->setValue((*items)[i].glyph);
+      Input* glyphPtr = glyphIn.get();
+      glyphIn->setOnSubmit([items, i, glyphPtr, rebuild](const std::string&) { (*items)[i].glyph = glyphPtr->value(); rebuild(); });
+      glyphIn->setOnFocusLoss([items, i, glyphPtr, rebuild] { (*items)[i].glyph = glyphPtr->value(); rebuild(); });
+      fields->addChild(std::move(glyphIn));
+
+      auto labelIn = ui::input({.placeholder = "etiqueta", .fontSize = Style::fontSizeBody * scale,
+                                .controlHeight = Style::controlHeightSm * scale, .horizontalPadding = Style::spaceSm * scale,
+                                .height = Style::controlHeightSm * scale, .flexGrow = 1.0F});
+      labelIn->setValue((*items)[i].label);
+      Input* labelPtr = labelIn.get();
+      labelIn->setOnSubmit([items, i, labelPtr, rebuild](const std::string&) { (*items)[i].label = labelPtr->value(); rebuild(); });
+      labelIn->setOnFocusLoss([items, i, labelPtr, rebuild] { (*items)[i].label = labelPtr->value(); rebuild(); });
+      fields->addChild(std::move(labelIn));
+
+      auto vis = ui::toggle({.checked = (*items)[i].visible, .scale = scale, .onChange = [items, i, rebuild](bool v) { (*items)[i].visible = v; rebuild(); }});
+      fields->addChild(std::move(vis));
+      row->addChild(std::move(fields));
+      block->addChild(std::move(row));
+    }
+
+    auto addRow = ui::row({.align = FlexAlign::Center, .gap = Style::spaceXs * scale, .fillWidth = true});
+    addRow->addChild(ui::button({.text = "Añadir elemento", .glyph = "add", .fontSize = Style::fontSizeCaption * scale,
+                                 .variant = ButtonVariant::Default, .minHeight = Style::controlHeightSm * scale,
+                                 .onClick = [items, rebuild] {
+                                   ControlCenterNavItemConfig item;
+                                   item.id = "home";
+                                   item.visible = true;
+                                   items->push_back(std::move(item));
+                                   rebuild();
+                                 }}));
+    block->addChild(std::move(addRow));
+    section.addChild(std::move(block));
+  }
+
 } // namespace settings

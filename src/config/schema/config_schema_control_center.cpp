@@ -5,6 +5,7 @@
 #include "config/schema/engine.h"
 #include "config/schema/ranges.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -15,6 +16,105 @@ namespace aurora::config::schema {
     const Schema<ShortcutConfig>& shortcutSchema() {
       static const Schema<ShortcutConfig> s = {field(&ShortcutConfig::type, "type")};
       return s;
+    }
+
+    const Schema<ControlCenterNavItemConfig>& controlCenterNavItemSchema() {
+      static const Schema<ControlCenterNavItemConfig> s = {
+          field(&ControlCenterNavItemConfig::id, "id"),
+          field(&ControlCenterNavItemConfig::glyph, "glyph"),
+          field(&ControlCenterNavItemConfig::label, "label"),
+          field(&ControlCenterNavItemConfig::visible, "visible"),
+          field(&ControlCenterNavItemConfig::iconSize, "icon_size", Range<float>{0.0F, 128.0F}),
+          field(&ControlCenterNavItemConfig::labelSize, "label_size", Range<float>{0.0F, 64.0F}),
+          optionalColorField(&ControlCenterNavItemConfig::color, "color"),
+      };
+      return s;
+    }
+
+    void readControlCenterNavigationTable(
+        const toml::table& nav, ControlCenterNavigationConfig& out, std::string_view parentPath, Diagnostics& diag
+    ) {
+      if (auto v = nav["enabled"].value<bool>()) out.enabled = *v;
+      if (auto v = nav["position"].value<std::string>()) {
+        if (auto e = enumLookup(kControlCenterNavPositions, std::size(kControlCenterNavPositions), *v)) out.position = *e;
+        else diag.warn(joinPath(parentPath, "position"), "unknown value \"" + *v + "\"");
+      }
+      if (auto v = nav["mode"].value<std::string>()) {
+        if (auto e = enumLookup(kControlCenterSidebarModes, std::size(kControlCenterSidebarModes), *v)) out.mode = *e;
+      }
+      if (auto v = nav["style"].value<std::string>()) {
+        if (auto e = enumLookup(kControlCenterSidebarModes, std::size(kControlCenterSidebarModes), *v)) out.mode = *e;
+      }
+      if (auto v = nav["show_labels"].value<bool>()) out.showLabels = *v;
+      if (auto v = finiteDouble(nav["icon_size"])) out.iconSize = std::clamp(static_cast<float>(*v), 0.0F, 128.0F);
+      if (auto v = finiteDouble(nav["label_size"])) out.labelSize = std::clamp(static_cast<float>(*v), 0.0F, 64.0F);
+      if (auto v = finiteDouble(nav["background_opacity"])) out.backgroundOpacity = std::clamp(static_cast<float>(*v), 0.0F, 1.0F);
+      if (auto v = nav["icon_pack"].value<std::string>()) out.iconPack = StringUtils::trim(*v);
+      if (nav.contains("background")) {
+        if (auto v = nav["background"].value<std::string>()) {
+          if (StringUtils::trim(*v).empty()) out.backgroundColor.reset();
+          else out.backgroundColor = colorSpecFromConfigString(*v, joinPath(parentPath, "background"));
+        }
+      }
+      if (nav.contains("border")) {
+        if (auto v = nav["border"].value<std::string>()) {
+          if (StringUtils::trim(*v).empty()) out.borderColor.reset();
+          else out.borderColor = colorSpecFromConfigString(*v, joinPath(parentPath, "border"));
+        }
+      }
+      if (nav.contains("text_color")) {
+        if (auto v = nav["text_color"].value<std::string>()) {
+          if (StringUtils::trim(*v).empty()) out.textColor.reset();
+          else out.textColor = colorSpecFromConfigString(*v, joinPath(parentPath, "text_color"));
+        }
+      }
+      if (nav.contains("active_color")) {
+        if (auto v = nav["active_color"].value<std::string>()) {
+          if (StringUtils::trim(*v).empty()) out.activeColor.reset();
+          else out.activeColor = colorSpecFromConfigString(*v, joinPath(parentPath, "active_color"));
+        }
+      }
+      if (const auto* items = nav["items"].as_array()) {
+        out.items.clear();
+        std::size_t index = 0;
+        for (const auto& node : *items) {
+          const auto* sub = node.as_table();
+          if (sub == nullptr) {
+            warnWrongType(diag, joinPath(parentPath, "items") + '[' + std::to_string(index++) + ']', node, "a table");
+            continue;
+          }
+          ++index;
+          ControlCenterNavItemConfig item;
+          readInto(*sub, item, controlCenterNavItemSchema(), joinPath(parentPath, "items"), diag);
+          item.id = StringUtils::trim(item.id);
+          item.glyph = StringUtils::trim(item.glyph);
+          item.label = StringUtils::trim(item.label);
+          if (!item.id.empty()) out.items.push_back(std::move(item));
+        }
+      }
+    }
+
+    toml::table writeControlCenterNavigationTable(const ControlCenterNavigationConfig& in) {
+      toml::table t;
+      t.insert_or_assign("enabled", in.enabled);
+      t.insert_or_assign("position", std::string(enumToKey(kControlCenterNavPositions, in.position)));
+      t.insert_or_assign("mode", std::string(enumToKey(kControlCenterSidebarModes, in.mode)));
+      t.insert_or_assign("show_labels", in.showLabels);
+      t.insert_or_assign("icon_size", static_cast<double>(in.iconSize));
+      t.insert_or_assign("label_size", static_cast<double>(in.labelSize));
+      t.insert_or_assign("background_opacity", static_cast<double>(in.backgroundOpacity));
+      t.insert_or_assign("icon_pack", in.iconPack);
+      if (in.backgroundColor.has_value()) t.insert_or_assign("background", colorSpecToConfigString(*in.backgroundColor));
+      if (in.borderColor.has_value()) t.insert_or_assign("border", colorSpecToConfigString(*in.borderColor));
+      if (in.textColor.has_value()) t.insert_or_assign("text_color", colorSpecToConfigString(*in.textColor));
+      if (in.activeColor.has_value()) t.insert_or_assign("active_color", colorSpecToConfigString(*in.activeColor));
+      toml::array items;
+      for (const auto& item : in.items) {
+        if (item.id.empty()) continue;
+        items.push_back(writeTable(item, controlCenterNavItemSchema()));
+      }
+      t.insert_or_assign("items", std::move(items));
+      return t;
     }
 
     const Schema<ControlCenterConfig::CalendarTabConfig>& calendarTabSchema() {
@@ -53,6 +153,29 @@ namespace aurora::config::schema {
         arrayOf<ControlCenterConfig, ShortcutConfig>(
             &ControlCenterConfig::shortcuts, "shortcuts", shortcutSchema(),
             [](const ShortcutConfig& sc) { return !sc.type.empty(); }
+        ),
+        custom<ControlCenterConfig>(
+            "navigation",
+            [](const toml::table& tbl, ControlCenterConfig& out, std::string_view parentPath, Diagnostics& diag) {
+              if (const auto* nav = tbl["navigation"].as_table()) {
+                readControlCenterNavigationTable(*nav, out.navigation, joinPath(parentPath, "navigation"), diag);
+              }
+            },
+            [](toml::table& tbl, const ControlCenterConfig& in) {
+              tbl.insert_or_assign("navigation", writeControlCenterNavigationTable(in.navigation));
+            }
+        ),
+        custom<ControlCenterConfig>(
+            "bottom_nav",
+            [](const toml::table& tbl, ControlCenterConfig& out, std::string_view parentPath, Diagnostics& diag) {
+              if (tbl.contains("navigation")) {
+                return;
+              }
+              if (const auto* nav = tbl["bottom_nav"].as_table()) {
+                readControlCenterNavigationTable(*nav, out.navigation, joinPath(parentPath, "bottom_nav"), diag);
+              }
+            },
+            [](toml::table&, const ControlCenterConfig&) {}
         ),
     };
     return s;

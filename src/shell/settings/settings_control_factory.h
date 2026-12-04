@@ -97,6 +97,7 @@ namespace settings {
 
     void makeListBlock(Flex& section, const SettingEntry& entry, const ListSetting& list);
     void makeShortcutListBlock(Flex& section, const SettingEntry& entry, const ShortcutListSetting& shortcuts);
+    void makeControlCenterNavItemsBlock(Flex& section, const SettingEntry& entry, const ControlCenterNavItemsSetting& nav);
     [[nodiscard]] std::unique_ptr<ListEditor> makeListEditor(
         std::vector<std::string> items, std::vector<SelectOption> suggestedOptions, std::size_t maxItems,
         const ListChangedCallback& onChanged, const std::string& title, const std::vector<std::string>& path

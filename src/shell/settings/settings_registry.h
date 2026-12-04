@@ -303,12 +303,16 @@ namespace settings {
     std::string defaultAction;
   };
 
+  struct ControlCenterNavItemsSetting {
+    std::vector<ControlCenterNavItemConfig> items;
+  };
+
   using SettingControl = std::variant<
       ToggleSetting, SelectSetting, SliderSetting, RangeSliderSetting, TextSetting, OptionalNumberSetting,
       OptionalStepperSetting, StepperSetting, LengthSetting, ListSetting, StringMapSetting, ShortcutListSetting,
       KeybindListSetting, SessionPanelActionsSetting, IdleBehaviorsSetting, NotificationFiltersSetting,
       MultiSelectSetting, TemplateGridSetting, ButtonSetting, ColorSpecPickerSetting, SearchPickerSetting,
-      GestureActionSetting, ThemePreviewSetting>;
+      GestureActionSetting, ThemePreviewSetting, ControlCenterNavItemsSetting>;
 
   // Visibility predicate, evaluated against the same Config the registry was built from
   // (the registry rebuilds on every config change). Capture snapshot values or read the
@@ -374,6 +378,8 @@ namespace settings {
     std::filesystem::path configDirPath;
     std::filesystem::path stateDirPath;
     std::function<void()> openRestoreDialog;
+    std::function<void()> openThemeExportDialog;
+    std::function<void()> openThemeImportDialog;
   };
 
   const BarConfig* findBar(const Config& cfg, std::string_view name);

@@ -28,10 +28,15 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <optional>
 #include <string_view>
+#include <unordered_map>
 #include <wayland-client-protocol.h>
+#include <toml++/toml.hpp>
+#include "util/file_utils.h"
 
 using namespace control_center;
 
@@ -83,6 +88,12 @@ ControlCenterPanel::ControlCenterPanel(const ControlCenterServices& services) {
 float ControlCenterPanel::preferredWidth() const {
   const float fullSize = m_config != nullptr ? static_cast<float>(m_config->config().controlCenter.width)
                                              : static_cast<float>(ControlCenterConfig::kDefaultWidth);
+  const bool verticalNav = m_config == nullptr
+      || m_config->config().controlCenter.navigation.position == ControlCenterNavPosition::Left
+      || m_config->config().controlCenter.navigation.position == ControlCenterNavPosition::Right;
+  if (!verticalNav) {
+    return fullSize * m_contentScale;
+  }
   switch (sidebarModeForOpen(pendingOpenContext())) {
   case ControlCenterSidebarMode::Full:
     return fullSize * m_contentScale;
@@ -105,9 +116,15 @@ bool ControlCenterPanel::dismissTransientUi() {
 
 void ControlCenterPanel::create() {
   const float scale = contentScale();
+  const auto& cc = m_config != nullptr ? m_config->config().controlCenter : Config{}.controlCenter;
+  const auto& navCfg = cc.navigation;
   const ControlCenterSidebarMode sidebarMode = sidebarModeForOpen(pendingOpenContext());
   m_compact = sidebarMode == ControlCenterSidebarMode::Compact;
-  m_showSidebar = sidebarMode != ControlCenterSidebarMode::None;
+  m_showSidebar = sidebarMode != ControlCenterSidebarMode::None && navCfg.enabled;
+  m_navPosition = navCfg.position;
+  m_showNavLabels = navCfg.showLabels;
+  const bool verticalNav =
+      m_navPosition == ControlCenterNavPosition::Left || m_navPosition == ControlCenterNavPosition::Right;
 
   for (auto& tab : m_tabs) {
     tab->setContentScale(scale);
@@ -119,20 +136,24 @@ void ControlCenterPanel::create() {
       .align = FlexAlign::Stretch,
       .gap = (Style::panelPadding - Style::spaceXs * 0.5F) * scale,
       .padding = 0.0F,
-      .configure = [scale, opacity = panelCardOpacity()](Flex& root) {
+      .configure = [scale, opacity = panelCardOpacity(), verticalNav](Flex& root) {
+        root.setDirection(verticalNav ? FlexDirection::Horizontal : FlexDirection::Vertical);
         aurora::neon::applyPanelGlass(root, scale, opacity);
       },
   });
 
+  std::unique_ptr<Flex> navWidget;
   if (m_showSidebar) {
-    auto sidebar = ui::column({
+    const bool vertical = verticalNav;
+    auto navContainer = ui::row({
         .out = &m_sidebar,
-        .align = FlexAlign::Start,
+        .align = vertical ? FlexAlign::Start : FlexAlign::Center,
         .gap = 0.0F,
         .padding = Style::spaceSm * scale,
-        .fillWidth = false,
-        .fillHeight = true,
-        .configure = [scale, opacity = panelCardOpacity()](Flex& column) {
+        .fillWidth = !vertical,
+        .fillHeight = vertical,
+        .configure = [scale, opacity = panelCardOpacity(), vertical](Flex& column) {
+          column.setDirection(vertical ? FlexDirection::Vertical : FlexDirection::Horizontal);
           aurora::neon::applySidebarGlass(column, scale, opacity);
         },
     });
@@ -142,10 +163,10 @@ void ControlCenterPanel::create() {
     sidebarScrollArea->setZIndex(-1);
     m_sidebarScrollArea = sidebarScrollArea.get();
     wireSidebarScroll(m_sidebarScrollArea);
-    sidebar->addChild(std::move(sidebarScrollArea));
+    navContainer->addChild(std::move(sidebarScrollArea));
 
     const std::optional<float> sidebarScrollWidth =
-        m_compact ? std::optional<float>{Style::controlHeightSm * scale} : std::nullopt;
+        (vertical && m_compact) ? std::optional<float>{Style::controlHeightSm * scale} : std::nullopt;
 
     auto sidebarScroll = ui::scrollView({
         .out = &m_sidebarScrollView,
@@ -154,8 +175,8 @@ void ControlCenterPanel::create() {
         .scrollbarVisible = true,
         .viewportPaddingH = 0.0F,
         .viewportPaddingV = 0.0F,
-        .fillWidth = false,
-        .fillHeight = true,
+        .fillWidth = !vertical,
+        .fillHeight = vertical,
         .width = sidebarScrollWidth,
         .configure = [](ScrollView& scrollView) {
           scrollView.clearFill();
@@ -164,7 +185,7 @@ void ControlCenterPanel::create() {
     });
 
     auto sidebarNav = std::make_unique<RovingListNavHost>(RovingListNavController::Options{
-        .axis = RovingListNavAxis::Vertical,
+        .axis = vertical ? RovingListNavAxis::Vertical : RovingListNavAxis::Horizontal,
         .mode = RovingListNavMode::FollowFocus,
         .keepItemsInTabOrder = false,
         .wrap = true,
@@ -172,13 +193,18 @@ void ControlCenterPanel::create() {
         .syncIndexFromSelection = {},
     });
     sidebarNav->setTabFocusKey("control-center.sidebar");
-    if (!m_compact) {
-      sidebarNav->setAlign(FlexAlign::Stretch);
-      sidebarNav->setFillWidth(true);
+    if (!m_compact || !vertical) {
+      sidebarNav->setAlign(vertical ? FlexAlign::Stretch : FlexAlign::Center);
+      sidebarNav->setFillWidth(vertical);
+      if (!vertical) sidebarNav->setFillWidth(true);
     } else {
       sidebarNav->setAlign(FlexAlign::Start);
     }
     sidebarNav->setGap(Style::spaceXs * scale);
+    if (!vertical) {
+      sidebarNav->setDirection(FlexDirection::Horizontal);
+      sidebarNav->setJustify(FlexJustify::SpaceBetween);
+    }
     m_sidebarNav = sidebarNav.get();
 
     std::vector<const TabMeta*> orderedTabs;
@@ -186,7 +212,15 @@ void ControlCenterPanel::create() {
     for (const auto& tab : kTabs) {
       orderedTabs.push_back(&tab);
     }
-    if (m_config != nullptr && !orderedTabs.empty()) {
+    if (!navCfg.items.empty()) {
+      std::vector<const TabMeta*> byConfig;
+      for (const auto& item : navCfg.items) {
+        if (!item.visible) continue;
+        auto it = std::ranges::find_if(orderedTabs, [&](const TabMeta* t) { return t->key == item.id; });
+        if (it != orderedTabs.end()) byConfig.push_back(*it);
+      }
+      if (!byConfig.empty()) orderedTabs = std::move(byConfig);
+    } else if (m_config != nullptr && !orderedTabs.empty()) {
       const auto* pack = activeVisualPack(m_config->config());
       if (pack != nullptr && pack->layout.controlCenter.tabOrder.has_value()
           && !pack->layout.controlCenter.tabOrder->empty()) {
@@ -196,8 +230,28 @@ void ControlCenterPanel::create() {
         );
       }
     }
+    const bool showLabels = m_showNavLabels && !m_compact;
+    auto resolveGlyph = [&](const std::string& tabId, const std::string& fallback) -> std::string {
+      if (navCfg.iconPack.empty() || m_config == nullptr) return fallback;
+      const auto dir = FileUtils::resolvePath("~/.config/aurora-shell/icon-packs");
+      const auto file = std::filesystem::path(dir) / (navCfg.iconPack + ".toml");
+      std::error_code ec;
+      if (!std::filesystem::exists(file, ec)) return fallback;
+      try {
+        auto tbl = toml::parse_file(file.string());
+        if (auto v = tbl[tabId].value<std::string>()) return *v;
+        if (auto* g = tbl["glyphs"].as_table()) if (auto v = (*g)[tabId].value<std::string>()) return *v;
+      } catch (...) {}
+      return fallback;
+    };
     for (const auto& tab : orderedTabs) {
       const std::size_t idx = tabIndex(tab->id);
+      const auto navItemIt = std::ranges::find_if(navCfg.items, [&](const auto& i) { return i.id == tab->key; });
+      const ControlCenterNavItemConfig* navItem = navItemIt != navCfg.items.end() ? &(*navItemIt) : nullptr;
+      std::string glyph = (navItem != nullptr && !navItem->glyph.empty()) ? navItem->glyph : std::string(tab->glyph);
+      glyph = resolveGlyph(std::string(tab->key), glyph);
+      const std::string label = (navItem != nullptr && !navItem->label.empty()) ? navItem->label : i18n::tr(tab->titleKey);
+      const float iconSize = navItem != nullptr && navItem->iconSize > 0.0F ? navItem->iconSize * scale : (navCfg.iconSize > 0.0F ? navCfg.iconSize * scale : 21.0F * scale);
       const auto onClick = [this, id = tab->id] {
         selectTab(id, true);
         PanelManager::instance().refresh();
@@ -205,26 +259,28 @@ void ControlCenterPanel::create() {
       sidebarNav->addChild(
           ui::button({
               .out = &m_tabButtons[idx],
-              .text = m_compact ? std::optional<std::string>{} : std::optional<std::string>{i18n::tr(tab->titleKey)},
-              .glyph = tab->glyph,
-              .glyphSize = 21.0F * scale,
-              .contentAlign = m_compact ? ButtonContentAlign::Center : ButtonContentAlign::Start,
+              .text = showLabels ? std::optional<std::string>{label} : std::optional<std::string>{},
+              .glyph = glyph,
+              .glyphSize = iconSize,
+              .contentAlign = (showLabels && vertical) ? ButtonContentAlign::Start : ButtonContentAlign::Center,
               .variant = ButtonVariant::Tab,
-              .tooltip = m_compact ? i18n::tr(tab->titleKey) : std::string{},
-              .minWidth = m_compact ? std::optional<float>{Style::controlHeightSm * scale} : std::optional<float>{},
+              .tooltip = showLabels ? std::string{} : label,
+              .minWidth = (!showLabels || !vertical) ? std::optional<float>{Style::controlHeightSm * scale} : std::optional<float>{},
               .minHeight = Style::controlHeightSm * scale,
               .paddingV = Style::spaceXs * scale,
-              .paddingH = (m_compact ? Style::spaceXs : Style::spaceSm) * scale,
+              .paddingH = (showLabels && vertical ? Style::spaceSm : Style::spaceXs) * scale,
               .gap = Style::spaceSm * scale,
               .styleRadius = Style::radiusLg,
               .styleRadiusScale = scale,
+              .flexGrow = vertical ? 0.0F : 1.0F,
               .onClick = onClick,
-              .configure = [this, scale, compact = m_compact](Button& button) {
+              .configure = [this, scale, showLabels, vertical](Button& button) {
                 if (button.label() != nullptr) {
                   button.label()->setFontWeight(FontWeight::Bold);
                   button.label()->setFontSize(Style::fontSizeBody * scale);
                 }
-                aurora::neon::applyNavButton(button, scale, false, compact);
+                aurora::neon::applyNavButton(button, scale, false, !showLabels);
+                if (!vertical) button.setDirection(FlexDirection::Vertical);
                 wireSidebarScroll(button.inputArea());
               },
           })
@@ -233,13 +289,14 @@ void ControlCenterPanel::create() {
     }
 
     if (sidebarScroll->content() != nullptr) {
-      if (!m_compact) {
-        sidebarScroll->content()->setAlign(FlexAlign::Stretch);
+      if (!m_compact || !vertical) {
+        sidebarScroll->content()->setAlign(vertical ? FlexAlign::Stretch : FlexAlign::Center);
+        if (!vertical) sidebarScroll->content()->setFillWidth(true);
       }
       sidebarScroll->content()->addChild(std::move(sidebarNav));
     }
-    sidebar->addChild(std::move(sidebarScroll));
-    rootLayout->addChild(std::move(sidebar));
+    navContainer->addChild(std::move(sidebarScroll));
+    navWidget = std::move(navContainer);
   }
 
   auto content = ui::column({
@@ -333,7 +390,19 @@ void ControlCenterPanel::create() {
   }
 
   content->addChild(std::move(bodies));
-  rootLayout->addChild(std::move(content));
+  if (navWidget) {
+    const bool navFirst =
+        m_navPosition == ControlCenterNavPosition::Left || m_navPosition == ControlCenterNavPosition::Top;
+    if (navFirst) {
+      rootLayout->addChild(std::move(navWidget));
+      rootLayout->addChild(std::move(content));
+    } else {
+      rootLayout->addChild(std::move(content));
+      rootLayout->addChild(std::move(navWidget));
+    }
+  } else {
+    rootLayout->addChild(std::move(content));
+  }
   setRoot(std::move(rootLayout));
 
   if (m_animations != nullptr) {
@@ -364,7 +433,9 @@ void ControlCenterPanel::doLayout(Renderer& renderer, float width, float height)
     return;
   }
 
-  if (!m_compact && m_showSidebar) {
+  const bool verticalNav =
+      m_navPosition == ControlCenterNavPosition::Left || m_navPosition == ControlCenterNavPosition::Right;
+  if (!m_compact && m_showSidebar && verticalNav) {
     layoutFullSidebarWidth(renderer);
   }
 
@@ -463,10 +534,11 @@ void ControlCenterPanel::onThemeChanged(bool /*settled*/) {
     aurora::neon::applyTextGlow(*m_contentTitle, scale, ColorRole::Primary, 0.58F);
   }
   updateTabChrome(m_activeTab);
+  const bool showLabels = m_showNavLabels && !m_compact;
   for (std::size_t i = 0; i < kTabCount; ++i) {
     if (m_tabButtons[i] != nullptr) {
       const bool selected = m_tabs[i] != nullptr && m_activeTab == kTabs[i].id;
-      aurora::neon::applyNavButton(*m_tabButtons[i], scale, selected, m_compact);
+      aurora::neon::applyNavButton(*m_tabButtons[i], scale, selected, !showLabels);
     }
   }
   if (m_closeButton != nullptr) {
@@ -668,7 +740,8 @@ void ControlCenterPanel::updateTabChrome(TabId tab) {
       m_tabButtons[idx]->setVisible(listed);
       const bool selected = meta.id == tab;
       m_tabButtons[idx]->setVariant(selected ? ButtonVariant::TabActive : ButtonVariant::Tab);
-      aurora::neon::applyNavButton(*m_tabButtons[idx], contentScale(), selected, m_compact);
+      const bool showLabels = m_showNavLabels && !m_compact;
+      aurora::neon::applyNavButton(*m_tabButtons[idx], contentScale(), selected, !showLabels);
     }
     if (meta.id == tab && m_contentTitle != nullptr) {
       m_contentTitle->setText(i18n::tr(meta.titleKey));
@@ -945,7 +1018,10 @@ ControlCenterSidebarMode ControlCenterPanel::sidebarModeForOpen(std::string_view
     return ControlCenterSidebarMode::Compact;
   }
   const auto& cc = m_config->config().controlCenter;
-  return isDirectSectionOpenContext(context) ? cc.sidebarSectionMode : cc.sidebarMode;
+  if (!cc.navigation.enabled) {
+    return ControlCenterSidebarMode::None;
+  }
+  return cc.navigation.mode;
 }
 
 ControlCenterPanel::TabId ControlCenterPanel::tabFromContext(std::string_view context) const {

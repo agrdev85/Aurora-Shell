@@ -404,10 +404,21 @@ ResolvedIdleBehavior resolveIdleBehaviorActions(const IdleBehaviorConfig& behavi
 
 std::vector<KeyChord> defaultKeybindSet(KeybindAction action);
 
+struct ControlCenterNavItemConfig {
+  std::string id;
+  std::string glyph;
+  std::string label;
+  bool visible = true;
+  float iconSize = 0.0F;
+  float labelSize = 0.0F;
+  std::optional<ColorSpec> color;
+  bool operator==(const ControlCenterNavItemConfig&) const = default;
+};
+
 using ConfigOverrideValue = std::variant<
     bool, std::int64_t, double, std::string, std::vector<std::string>, std::vector<ShortcutConfig>,
     std::vector<SessionPanelActionConfig>, std::vector<IdleBehaviorConfig>, std::vector<NotificationFilterConfig>,
-    std::vector<KeyChord>, std::vector<BarCapsuleGroupStyle>>;
+    std::vector<KeyChord>, std::vector<BarCapsuleGroupStyle>, std::vector<ControlCenterNavItemConfig>>;
 
 // Optional rounded “capsule” behind a bar widget (see `[widget.*] capsule_*` in CONFIG.md).
 // Corner shape and edge softness are fixed in the shell code; padding, radius, and border width are configurable.
@@ -1978,6 +1989,37 @@ constexpr ThemeMode shellThemeMode(const ThemeConfig& theme) noexcept {
   return theme.mode;
 }
 
+enum class ControlCenterNavPosition : std::uint8_t {
+  Left = 0,
+  Right = 1,
+  Top = 2,
+  Bottom = 3,
+};
+
+constexpr EnumOption<ControlCenterNavPosition> kControlCenterNavPositions[] = {
+    {ControlCenterNavPosition::Left, "left", "settings.options.control-center.nav-position.left"},
+    {ControlCenterNavPosition::Right, "right", "settings.options.control-center.nav-position.right"},
+    {ControlCenterNavPosition::Top, "top", "settings.options.control-center.nav-position.top"},
+    {ControlCenterNavPosition::Bottom, "bottom", "settings.options.control-center.nav-position.bottom"},
+};
+
+struct ControlCenterNavigationConfig {
+  bool enabled = true;
+  ControlCenterNavPosition position = ControlCenterNavPosition::Left;
+  ControlCenterSidebarMode mode = ControlCenterSidebarMode::Compact;
+  bool showLabels = true;
+  float iconSize = 0.0F;
+  float labelSize = 0.0F;
+  std::optional<ColorSpec> backgroundColor;
+  std::optional<ColorSpec> borderColor;
+  std::optional<ColorSpec> textColor;
+  std::optional<ColorSpec> activeColor;
+  float backgroundOpacity = 0.0F;
+  std::string iconPack;
+  std::vector<ControlCenterNavItemConfig> items;
+  bool operator==(const ControlCenterNavigationConfig&) const = default;
+};
+
 struct ControlCenterConfig {
   static constexpr std::int32_t kDefaultWidth = 700;
 
@@ -2006,6 +2048,7 @@ struct ControlCenterConfig {
   bool showAvatarBorder = true;
   CalendarTabConfig calendarTab;
   MediaTabConfig mediaTab;
+  ControlCenterNavigationConfig navigation;
   bool operator==(const ControlCenterConfig&) const = default;
 };
 

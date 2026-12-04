@@ -24,6 +24,9 @@ Thumbs.db
 result/
 result
 result-*
+PLAN.md
+LOG.md
+AGENT.md
 
 # Docs formatter dependencies
 node_modules/

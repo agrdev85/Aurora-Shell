@@ -36,7 +36,7 @@ namespace settings {
       (void)accent;
       card.setFill(colorSpecFromRole(ColorRole::OnSurface, 0.04F));
       if (Style::cardBordersEnabled()) {
-        card.setBorder(colorSpecFromRole(ColorRole::Outline, 0.08F), Style::borderWidth);
+        card.setBorder(colorSpecFromRole(ColorRole::OutlineVariant, 0.08F), Style::borderWidth);
       } else {
         card.clearBorder();
       }
@@ -78,7 +78,7 @@ namespace settings {
             aurora::neon::applyNavButton(button, scale, false, false, aurora::neon::EffectSurface::Settings);
             button.setFill(colorSpecFromRole(ColorRole::OnSurface, 0.04F));
             if (Style::cardBordersEnabled()) {
-              button.setBorder(colorSpecFromRole(ColorRole::Outline, 0.08F), Style::borderWidth);
+              button.setBorder(colorSpecFromRole(ColorRole::OutlineVariant, 0.08F), Style::borderWidth);
             } else {
               button.clearBorder();
             }
@@ -165,7 +165,7 @@ namespace settings {
          .configure = [scale](Flex& flex) {
            flex.setFill(colorSpecFromRole(ColorRole::OnSurface, 0.04F));
            if (Style::cardBordersEnabled()) {
-             flex.setBorder(colorSpecFromRole(ColorRole::Outline, 0.08F), Style::borderWidth);
+             flex.setBorder(colorSpecFromRole(ColorRole::OutlineVariant, 0.08F), Style::borderWidth);
            } else {
              flex.clearBorder();
            }
@@ -308,7 +308,7 @@ namespace settings {
           ui::glyph({
               .glyph = connected ? "wifi" : "wifi-off",
               .glyphSize = Style::fontSizeHeader * scale,
-              .color = connected ? fixedColorSpec(rgbaHex(0x00E5FFFF)) : colorSpecFromRole(ColorRole::OnSurfaceVariant),
+              .color = connected ? colorSpecFromRole(ColorRole::Primary) : colorSpecFromRole(ColorRole::OnSurfaceVariant),
           }),
           makeText(
               statusText, Style::fontSizeCaption * scale,

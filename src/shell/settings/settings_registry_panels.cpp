@@ -154,7 +154,7 @@ namespace settings::registry {
     ));
   }
 
-  void addControlCenterSettings(std::vector<SettingEntry>& entries, const Config& cfg) {
+  void addControlCenterSettings(std::vector<SettingEntry>& entries, const Config& cfg, const RegistryEnvironment& env) {
     using i18n::tr;
     entries.push_back(makeEntry(
         SettingsSection::ControlCenter, "layout", tr("settings.schema.panels.placement-control-center.label"),
@@ -212,6 +212,88 @@ namespace settings::registry {
           SettingsSection::ControlCenter, "navigation", tr("settings.schema.panels.control-center-tabs.label"),
           tr("settings.schema.panels.control-center-tabs.description"), {"control_center", "hidden_tabs"},
           std::move(tabs), "tabs sections visible hide show display brightness media audio network power"
+      ));
+    }
+    entries.push_back(makeEntry(
+        SettingsSection::ControlCenter, "navigation", "Posición de navegación",
+        "Coloca la navegación del Centro de Control a la izquierda, derecha, arriba o abajo.",
+        {"control_center", "navigation", "position"},
+        asSegmented(enumSelect(kControlCenterNavPositions, cfg.controlCenter.navigation.position)),
+        "navigation position left right top bottom"
+    ));
+    entries.push_back(makeEntry(
+        SettingsSection::ControlCenter, "navigation", "Modo de navegación",
+        "Controla si la navegación se muestra completa, compacta o se oculta.",
+        {"control_center", "navigation", "mode"},
+        asSegmented(enumSelect(kControlCenterSidebarModes, cfg.controlCenter.navigation.mode)),
+        "navigation mode full compact none"
+    ));
+    entries.push_back(makeEntry(
+        SettingsSection::ControlCenter, "navigation", "Mostrar etiquetas",
+        "Muestra u oculta las etiquetas de texto en los elementos de navegación.",
+        {"control_center", "navigation", "show_labels"},
+        ToggleSetting{cfg.controlCenter.navigation.showLabels},
+        "navigation labels text show hide"
+    ));
+    {
+      SliderSetting iconSize = sliderFor(cfg.controlCenter.navigation.iconSize, aurora::config::schema::Range<float>{0.0F, 64.0F, 1.0F}, true);
+      iconSize.valueSuffix = "px";
+      entries.push_back(makeEntry(
+          SettingsSection::ControlCenter, "navigation", "Tamaño de iconos",
+          "Tamaño de iconos de navegación. 0 usa el valor por defecto.",
+          {"control_center", "navigation", "icon_size"}, std::move(iconSize),
+          "navigation icon size"
+      ));
+    }
+    {
+      SliderSetting labelSize = sliderFor(cfg.controlCenter.navigation.labelSize, aurora::config::schema::Range<float>{0.0F, 32.0F, 1.0F}, true);
+      labelSize.valueSuffix = "px";
+      entries.push_back(makeEntry(
+          SettingsSection::ControlCenter, "navigation", "Tamaño de etiquetas",
+          "Tamaño de etiquetas de navegación. 0 usa el valor por defecto.",
+          {"control_center", "navigation", "label_size"}, std::move(labelSize),
+          "navigation label text size"
+      ));
+    }
+    {
+      SliderSetting opacity = sliderFor(cfg.controlCenter.navigation.backgroundOpacity, aurora::config::schema::Range<float>{0.0F, 1.0F, 0.05F}, false);
+      entries.push_back(makeEntry(
+          SettingsSection::ControlCenter, "navigation", "Opacidad del fondo de navegación",
+          "Opacidad adicional para el fondo de navegación. 0 usa el estilo por defecto.",
+          {"control_center", "navigation", "background_opacity"}, std::move(opacity),
+          "navigation background opacity transparency"
+      ));
+    }
+    entries.push_back(makeEntry(
+        SettingsSection::ControlCenter, "navigation", "Pack de iconos",
+        "Nombre del pack TOML en ~/.config/aurora-shell/icon-packs/ (id->glyph). Vacío usa glifos por defecto.",
+        {"control_center", "navigation", "icon_pack"},
+        TextSetting{cfg.controlCenter.navigation.iconPack, "", false},
+        "navigation icon pack glyphs toml"
+    ));
+    entries.push_back(makeEntry(
+        SettingsSection::ControlCenter, "navigation", "Elementos de navegación",
+        "Ordena, muestra/oculta y personaliza glifo/etiqueta de cada elemento. Si está vacío, se usan las pestañas por defecto.",
+        {"control_center", "navigation", "items"},
+        ControlCenterNavItemsSetting{.items = cfg.controlCenter.navigation.items},
+        "navigation items order drag drop glyph label visible"
+    ));
+    if (env.openThemeExportDialog) {
+      entries.push_back(makeEntry(
+          SettingsSection::ControlCenter, "theme-file", "Exportar theme.toml",
+          "Exporta [theme], [visual_pack.effect_overrides] y [control_center.navigation] a un archivo TOML.",
+          {"control_center", "theme", "export"},
+          ButtonSetting{.label = "Exportar", .action = env.openThemeExportDialog, .glyph = "download"},
+          "theme toml export backup"
+      ));
+    }
+    if (env.openThemeImportDialog) {
+      entries.push_back(makeEntry(
+          SettingsSection::ControlCenter, "theme-file", "Importar theme.toml",
+          "Importa theme.toml con backup y limpia en settings.toml las claves cubiertas para que sea persistente tras reiniciar.",
+          {"control_center", "theme", "import"},
+          ButtonSetting{.label = "Importar", .action = env.openThemeImportDialog, .glyph = "upload"},
+          "theme toml import backup persistent"
       ));
     }
     entries.push_back(makeEntry(

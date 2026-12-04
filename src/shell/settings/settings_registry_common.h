@@ -111,7 +111,7 @@ namespace settings::registry {
   void addPanelSettings(std::vector<SettingEntry>& entries, const Config& cfg);
   void addLauncherSettings(std::vector<SettingEntry>& entries, const Config& cfg);
   void addClipboardAndWallpaperPanelSettings(std::vector<SettingEntry>& entries, const Config& cfg);
-  void addControlCenterSettings(std::vector<SettingEntry>& entries, const Config& cfg);
+  void addControlCenterSettings(std::vector<SettingEntry>& entries, const Config& cfg, const RegistryEnvironment& env = {});
   void addDesktopSettings(std::vector<SettingEntry>& entries, const Config& cfg);
   void addSecuritySettings(std::vector<SettingEntry>& entries, const Config& cfg);
   void addLockScreenSettings(std::vector<SettingEntry>& entries, const Config& cfg, const RegistryEnvironment& env);

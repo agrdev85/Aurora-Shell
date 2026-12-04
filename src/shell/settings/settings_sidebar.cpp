@@ -130,9 +130,9 @@ namespace settings {
               palette.normal = {
                   clearColorSpec(), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface, 0.85F)};
               palette.hover = {
-                  fixedColorSpec(rgbaHex(0xFFFFFF0D)), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)};
+                  colorSpecFromRole(ColorRole::OnSurface, 0.05F), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)};
               palette.pressed = {
-                  fixedColorSpec(rgbaHex(0xFFFFFF14)), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)};
+                  colorSpecFromRole(ColorRole::OnSurface, 0.08F), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)};
               palette.disabled = {
                   clearColorSpec(), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface, Style::disabledAlpha)};
               palette.selected = palette.normal;
@@ -237,9 +237,9 @@ namespace settings {
         .width = ctx.width * scale,
         .height = 0.0F,
         .configure = [scale](ScrollView& scrollView) {
-          scrollView.setFill(fixedColorSpec(rgbaHex(0x080C1E73)));
+          scrollView.setFill(colorSpecFromRole(ColorRole::SurfaceContainer, 0.45F));
           if (Style::cardBordersEnabled()) {
-            scrollView.setBorder(fixedColorSpec(rgbaHex(0xFFFFFF14)), Style::borderWidth);
+            scrollView.setBorder(colorSpecFromRole(ColorRole::OutlineVariant, 0.08F), Style::borderWidth);
           } else {
             scrollView.clearBorder();
           }
