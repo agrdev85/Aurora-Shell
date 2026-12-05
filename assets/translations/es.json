@@ -1679,6 +1679,12 @@
           "compact": "Compacto",
           "full": "Completo",
           "none": "Ninguno"
+        },
+        "nav-position": {
+          "left": "Izquierda",
+          "right": "Derecha",
+          "top": "Arriba (abajo de Inicio)",
+          "bottom": "Abajo"
         }
       },
       "dock-launcher-position": {
@@ -3113,6 +3119,39 @@
         "wallpaper-show-names": {
           "description": "En el selector de fondos de pantalla, añade el nombre del archivo a cada miniatura.",
           "label": "Mostrar nombres de archivo"
+        },
+        "control-center-nav-position": {
+          "label": "Posición de navegación",
+          "description": "Coloca la navegación del Centro de Control a la izquierda, derecha, arriba o abajo."
+        },
+        "control-center-navigation-mode": {
+          "label": "Modo de navegación",
+          "description": "Muestra la navegación completa, compacta u oculta."
+        },
+        "control-center-navigation-show-labels": {
+          "label": "Mostrar etiquetas",
+          "description": "Muestra u oculta etiquetas de texto en la navegación."
+        },
+        "control-center-navigation-items": {
+          "label": "Elementos de navegación",
+          "description": "Reordena, muestra/oculta y personaliza glifo/etiqueta de cada elemento. Vacío usa pestañas por defecto."
+        },
+        "control-center-theme-export": {
+          "label": "Exportar theme.toml",
+          "description": "Exporta [theme], [visual_pack.effect_overrides] y [control_center.navigation] a un archivo TOML.",
+          "action": "Exportar",
+          "title": "Exportar theme.toml",
+          "error-read": "Error al leer theme.toml",
+          "error": "Error al exportar theme.toml",
+          "success": "theme.toml exportado"
+        },
+        "control-center-theme-import": {
+          "label": "Importar theme.toml",
+          "description": "Importa theme.toml con backup y limpia en settings.toml las claves cubiertas para que persista tras reiniciar.",
+          "action": "Importar",
+          "title": "Importar theme.toml",
+          "error": "Error al importar theme.toml",
+          "success": "theme.toml importado (persistente tras reiniciar)"
         }
       },
       "power": {

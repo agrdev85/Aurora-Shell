@@ -487,10 +487,17 @@ namespace aurora::config {
       const std::string_view mode = parsed->valueOr("--mode", "merged");
       std::vector<std::string> sections;
       for (const auto v : parsed->values("--section")) sections.emplace_back(v);
-      auto result = aurora::config::PresetManager::exportPreset(
-          FileUtils::configDir(), settingsPath, std::filesystem::path(std::string(output)),
-          mode == "full" ? aurora::config::PresetExportMode::Full : aurora::config::PresetExportMode::Merged,
-          *credentials, sections, parsed->has("--sign"));
+      aurora::config::PresetOpResult result;
+      if (parsed->has("--bundle")) {
+        result = aurora::config::PresetManager::exportBundle(
+            FileUtils::configDir(), settingsPath, std::filesystem::path(std::string(output)),
+            sections, *credentials, parsed->has("--sign"));
+      } else {
+        result = aurora::config::PresetManager::exportPreset(
+            FileUtils::configDir(), settingsPath, std::filesystem::path(std::string(output)),
+            mode == "full" ? aurora::config::PresetExportMode::Full : aurora::config::PresetExportMode::Merged,
+            *credentials, sections, parsed->has("--sign"));
+      }
       if (!result.ok) { std::println(stderr, "error: {}", result.message); return 1; }
       std::println("{}", result.message);
       return 0;
@@ -502,9 +509,21 @@ namespace aurora::config {
       );
       if (!parsed) return 1;
       if (parsed->helpRequested) return 0;
-      if (parsed->positionals.empty()) { std::println(stderr, "error: preset file is required"); return 1; }
-      auto result = aurora::config::PresetManager::importPreset(FileUtils::configDir(), parsed->positionals.front());
+      if (parsed->positionals.empty()) { std::println(stderr, "error: preset file or directory is required"); return 1; }
+      const std::filesystem::path target(parsed->positionals.front());
+      std::error_code ec;
+      aurora::config::PresetOpResult result;
+      if (std::filesystem::is_directory(target, ec)) {
+        result = aurora::config::PresetManager::importBundle(FileUtils::configDir(), target);
+      } else {
+        result = aurora::config::PresetManager::importPreset(FileUtils::configDir(), target);
+      }
       if (!result.ok) { std::println(stderr, "error: {}", result.message); return 1; }
+      {
+        ConfigService configService;
+        bool changed = false;
+        (void)configService.clearOverridesForPreset(target, &changed);
+      }
       std::println("{}", result.message);
       return 0;
     }
@@ -518,6 +537,13 @@ namespace aurora::config {
       if (parsed->positionals.empty()) { std::println(stderr, "error: preset name is required"); return 1; }
       auto result = aurora::config::PresetManager::applyPreset(FileUtils::configDir(), parsed->positionals.front());
       if (!result.ok) { std::println(stderr, "error: {}", result.message); return 1; }
+      {
+        ConfigService configService;
+        bool changed = false;
+        (void)configService.clearOverridesForPreset(
+            aurora::config::PresetManager::presetPath(FileUtils::configDir()), &changed
+        );
+      }
       std::println("{}", result.message);
       return 0;
     }
@@ -535,18 +561,28 @@ namespace aurora::config {
     }
     if (std::strcmp(argv[2], "list-presets") == 0) {
       auto parsed = cli::parseOrReport(cli::kConfigListPresetsCmd, "aurora-shell config list-presets", std::span<char* const>{argv + 3, static_cast<std::size_t>(argc - 3)});
-      if (!parsed) return 1; if (parsed->helpRequested) return 0;
+      if (!parsed) {
+        return 1;
+      }
+      if (parsed->helpRequested) {
+        return 0;
+      }
       for (const auto& p : aurora::config::PresetManager::listBundledPresets()) {
         std::println("bundled  {}  {}", p.name, p.metadata.name);
       }
-      for (const auto& p : aurora::config::PresetManager::listLibraryPresets(FileUtils::configDir())) {
+      for (const auto& p : aurora::config::PresetManager::listBundles(FileUtils::configDir())) {
         std::println("library  {}  {}", p.name, p.metadata.name);
       }
       return 0;
     }
     if (std::strcmp(argv[2], "save-preset") == 0) {
       auto parsed = cli::parseOrReport(cli::kConfigSavePresetCmd, "aurora-shell config save-preset", std::span<char* const>{argv + 3, static_cast<std::size_t>(argc - 3)});
-      if (!parsed) return 1; if (parsed->helpRequested) return 0;
+      if (!parsed) {
+        return 1;
+      }
+      if (parsed->helpRequested) {
+        return 0;
+      }
       if (parsed->positionals.size() < 2) { std::println(stderr, "error: file and name are required"); return 1; }
       auto result = aurora::config::PresetManager::saveToLibrary(FileUtils::configDir(), parsed->positionals[0], parsed->positionals[1]);
       if (!result.ok) { std::println(stderr, "error: {}", result.message); return 1; }
@@ -554,7 +590,12 @@ namespace aurora::config {
     }
     if (std::strcmp(argv[2], "backup-config") == 0) {
       auto parsed = cli::parseOrReport(cli::kConfigBackupPresetCmd, "aurora-shell config backup-config", std::span<char* const>{argv + 3, static_cast<std::size_t>(argc - 3)});
-      if (!parsed) return 1; if (parsed->helpRequested) return 0;
+      if (!parsed) {
+        return 1;
+      }
+      if (parsed->helpRequested) {
+        return 0;
+      }
       if (parsed->positionals.empty()) { std::println(stderr, "error: backup dir is required"); return 1; }
       auto result = aurora::config::PresetManager::backupConfig(FileUtils::configDir(), parsed->positionals.front(), FileUtils::stateDir());
       if (!result.ok) { std::println(stderr, "error: {}", result.message); return 1; }
@@ -562,7 +603,12 @@ namespace aurora::config {
     }
     if (std::strcmp(argv[2], "restore-config") == 0) {
       auto parsed = cli::parseOrReport(cli::kConfigRestorePresetCmd, "aurora-shell config restore-config", std::span<char* const>{argv + 3, static_cast<std::size_t>(argc - 3)});
-      if (!parsed) return 1; if (parsed->helpRequested) return 0;
+      if (!parsed) {
+        return 1;
+      }
+      if (parsed->helpRequested) {
+        return 0;
+      }
       if (parsed->positionals.empty()) { std::println(stderr, "error: backup dir is required"); return 1; }
       auto result = aurora::config::PresetManager::restoreBackup(FileUtils::configDir(), parsed->positionals.front(), FileUtils::stateDir());
       if (!result.ok) { std::println(stderr, "error: {}", result.message); return 1; }
@@ -570,7 +616,12 @@ namespace aurora::config {
     }
     if (std::strcmp(argv[2], "preview-preset") == 0) {
       auto parsed = cli::parseOrReport(cli::kConfigPresetPreviewCmd, "aurora-shell config preview-preset", std::span<char* const>{argv + 3, static_cast<std::size_t>(argc - 3)});
-      if (!parsed) return 1; if (parsed->helpRequested) return 0;
+      if (!parsed) {
+        return 1;
+      }
+      if (parsed->helpRequested) {
+        return 0;
+      }
       if (parsed->positionals.empty()) { std::println(stderr, "error: preset file is required"); return 1; }
       aurora::config::PresetPreview preview;
       auto result = aurora::config::PresetManager::previewPreset(FileUtils::configDir(), parsed->positionals.front(), preview);
@@ -588,14 +639,24 @@ namespace aurora::config {
     }
     if (std::strcmp(argv[2], "preset-keygen") == 0) {
       auto parsed = cli::parseOrReport(cli::kConfigPresetKeygenCmd, "aurora-shell config preset-keygen", std::span<char* const>{argv + 3, static_cast<std::size_t>(argc - 3)});
-      if (!parsed) return 1; if (parsed->helpRequested) return 0;
+      if (!parsed) {
+        return 1;
+      }
+      if (parsed->helpRequested) {
+        return 0;
+      }
       auto result = aurora::config::PresetManager::presetKeygen(FileUtils::configDir());
       if (!result.ok) { std::println(stderr, "error: {}", result.message); return 1; }
       std::println("{}", result.message); return 0;
     }
     if (std::strcmp(argv[2], "preset-sign") == 0) {
       auto parsed = cli::parseOrReport(cli::kConfigPresetSignCmd, "aurora-shell config preset-sign", std::span<char* const>{argv + 3, static_cast<std::size_t>(argc - 3)});
-      if (!parsed) return 1; if (parsed->helpRequested) return 0;
+      if (!parsed) {
+        return 1;
+      }
+      if (parsed->helpRequested) {
+        return 0;
+      }
       if (parsed->positionals.empty()) { std::println(stderr, "error: preset file is required"); return 1; }
       auto result = aurora::config::PresetManager::presetSignFile(FileUtils::configDir(), parsed->positionals.front());
       if (!result.ok) { std::println(stderr, "error: {}", result.message); return 1; }
@@ -603,7 +664,12 @@ namespace aurora::config {
     }
     if (std::strcmp(argv[2], "preset-verify") == 0) {
       auto parsed = cli::parseOrReport(cli::kConfigPresetVerifyCmd, "aurora-shell config preset-verify", std::span<char* const>{argv + 3, static_cast<std::size_t>(argc - 3)});
-      if (!parsed) return 1; if (parsed->helpRequested) return 0;
+      if (!parsed) {
+        return 1;
+      }
+      if (parsed->helpRequested) {
+        return 0;
+      }
       if (parsed->positionals.empty()) { std::println(stderr, "error: preset file is required"); return 1; }
       auto result = aurora::config::PresetManager::presetVerifyFile(FileUtils::configDir(), parsed->positionals.front());
       if (!result.ok) { std::println(stderr, "error: {}", result.message); return 1; }
@@ -618,7 +684,12 @@ namespace aurora::config {
           add ? "aurora-shell config preset-trust-add" : "aurora-shell config preset-trust-remove",
           std::span<char* const>{argv + 3, static_cast<std::size_t>(argc - 3)}
       );
-      if (!parsed) return 1; if (parsed->helpRequested) return 0;
+      if (!parsed) {
+        return 1;
+      }
+      if (parsed->helpRequested) {
+        return 0;
+      }
       if (parsed->positionals.empty()) { std::println(stderr, "error: public key is required"); return 1; }
       auto result = add
           ? aurora::config::PresetManager::presetTrustAdd(FileUtils::configDir(), parsed->positionals.front())
@@ -628,7 +699,12 @@ namespace aurora::config {
     }
     if (std::strcmp(argv[2], "preset-trust-list") == 0) {
       auto parsed = cli::parseOrReport(cli::kConfigPresetTrustListCmd, "aurora-shell config preset-trust-list", std::span<char* const>{argv + 3, static_cast<std::size_t>(argc - 3)});
-      if (!parsed) return 1; if (parsed->helpRequested) return 0;
+      if (!parsed) {
+        return 1;
+      }
+      if (parsed->helpRequested) {
+        return 0;
+      }
       auto result = aurora::config::PresetManager::presetTrustList(FileUtils::configDir());
       if (!result.ok) { std::println(stderr, "error: {}", result.message); return 1; }
       std::println("{}", result.message); return 0;

@@ -85,11 +85,14 @@ namespace aurora::config::schema {
           optionalBoolField(&VisualPackConfig::LayoutSettings::showSidebar, "show_sidebar"),
           optionalBoolField(&VisualPackConfig::LayoutSettings::showStatsRow, "show_stats_row"),
           optionalBoolField(&VisualPackConfig::LayoutSettings::showActionGrid, "show_action_grid"),
+          // Deprecated, no-op: settings navigation now lives in the sidebar. Keep validating the key
+          // so existing visual packs load unchanged; remove in v2.0.
           optionalBoolField(&VisualPackConfig::LayoutSettings::showBottomNav, "show_bottom_nav"),
           optionalIntField(&VisualPackConfig::LayoutSettings::sidebarWidth, "sidebar_width",
                            Range<std::int64_t>{180, 420, 10}),
           optionalIntField(&VisualPackConfig::LayoutSettings::hazeParticles, "haze_particles",
                            Range<std::int64_t>{0, 12, 1}),
+          // Deprecated, no-op: see show_bottom_nav.
           optionalStringVectorField(&VisualPackConfig::LayoutSettings::bottomNavOrder, "bottom_nav_order"),
           optionalStringVectorField(&VisualPackConfig::LayoutSettings::sidebarOrder, "sidebar_order"),
       };

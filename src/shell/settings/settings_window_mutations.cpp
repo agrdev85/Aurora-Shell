@@ -94,12 +94,10 @@ void SettingsWindow::finishSettingsWrite(
   const bool hadStatus = !m_statusMessage.empty();
   const bool hadPendingReset = !m_pendingResetPageScope.empty() || !m_pendingResetSettingPaths.empty();
   markSettingsWriteSuccess(false);
-  if (forceSceneRebuild || hadStatus || hadPendingReset) {
+  if (forceSceneRebuild || hadStatus || hadPendingReset || pageResetPathsChanged) {
     requestSceneRebuild();
   } else if (changed || rebuildWhenUnchanged) {
-    requestContentRebuild(
-        changed ? !registryAlreadyCurrent : true, pageResetPathsChanged || rebuildWhenUnchanged, true
-    );
+    requestContentRebuild(changed ? !registryAlreadyCurrent : true, /*rebuildEditorSheet=*/true);
   }
 }
 
@@ -128,7 +126,7 @@ void SettingsWindow::setSettingOverride(std::vector<std::string> path, ConfigOve
         return;
       }
       if (settings::effects::isCustomPresetId(*presetId)) {
-        requestContentRebuild(true, true);
+        requestSceneRebuild();
         requestRedraw();
         return;
       }
@@ -136,7 +134,7 @@ void SettingsWindow::setSettingOverride(std::vector<std::string> path, ConfigOve
         markSettingsWriteError(i18n::tr("settings.errors.write"));
         return;
       }
-      requestContentRebuild(true, true);
+      requestSceneRebuild();
       requestRedraw();
       return;
     }

@@ -214,23 +214,30 @@ namespace settings::registry {
           std::move(tabs), "tabs sections visible hide show display brightness media audio network power"
       ));
     }
+    {
+      auto navPosition = enumSelect(kControlCenterNavPositions, cfg.controlCenter.navigation.position);
+      navPosition.segmented = true;
+      navPosition.compact = true;
+      entries.push_back(makeEntry(
+          SettingsSection::ControlCenter, "navigation",
+          tr("settings.schema.panels.control-center-nav-position.label"),
+          tr("settings.schema.panels.control-center-nav-position.description"),
+          {"control_center", "navigation", "position"}, std::move(navPosition),
+          "navigation position left right top bottom"
+      ));
+    }
     entries.push_back(makeEntry(
-        SettingsSection::ControlCenter, "navigation", "Posición de navegación",
-        "Coloca la navegación del Centro de Control a la izquierda, derecha, arriba o abajo.",
-        {"control_center", "navigation", "position"},
-        asSegmented(enumSelect(kControlCenterNavPositions, cfg.controlCenter.navigation.position)),
-        "navigation position left right top bottom"
-    ));
-    entries.push_back(makeEntry(
-        SettingsSection::ControlCenter, "navigation", "Modo de navegación",
-        "Controla si la navegación se muestra completa, compacta o se oculta.",
+        SettingsSection::ControlCenter, "navigation",
+        tr("settings.schema.panels.control-center-navigation-mode.label"),
+        tr("settings.schema.panels.control-center-navigation-mode.description"),
         {"control_center", "navigation", "mode"},
         asSegmented(enumSelect(kControlCenterSidebarModes, cfg.controlCenter.navigation.mode)),
         "navigation mode full compact none"
     ));
     entries.push_back(makeEntry(
-        SettingsSection::ControlCenter, "navigation", "Mostrar etiquetas",
-        "Muestra u oculta las etiquetas de texto en los elementos de navegación.",
+        SettingsSection::ControlCenter, "navigation",
+        tr("settings.schema.panels.control-center-navigation-show-labels.label"),
+        tr("settings.schema.panels.control-center-navigation-show-labels.description"),
         {"control_center", "navigation", "show_labels"},
         ToggleSetting{cfg.controlCenter.navigation.showLabels},
         "navigation labels text show hide"
@@ -272,27 +279,38 @@ namespace settings::registry {
         "navigation icon pack glyphs toml"
     ));
     entries.push_back(makeEntry(
-        SettingsSection::ControlCenter, "navigation", "Elementos de navegación",
-        "Ordena, muestra/oculta y personaliza glifo/etiqueta de cada elemento. Si está vacío, se usan las pestañas por defecto.",
+        SettingsSection::ControlCenter, "navigation",
+        tr("settings.schema.panels.control-center-navigation-items.label"),
+        tr("settings.schema.panels.control-center-navigation-items.description"),
         {"control_center", "navigation", "items"},
         ControlCenterNavItemsSetting{.items = cfg.controlCenter.navigation.items},
         "navigation items order drag drop glyph label visible"
     ));
     if (env.openThemeExportDialog) {
       entries.push_back(makeEntry(
-          SettingsSection::ControlCenter, "theme-file", "Exportar theme.toml",
-          "Exporta [theme], [visual_pack.effect_overrides] y [control_center.navigation] a un archivo TOML.",
+          SettingsSection::ControlCenter, "theme-file",
+          tr("settings.schema.panels.control-center-theme-export.label"),
+          tr("settings.schema.panels.control-center-theme-export.description"),
           {"control_center", "theme", "export"},
-          ButtonSetting{.label = "Exportar", .action = env.openThemeExportDialog, .glyph = "download"},
+          ButtonSetting{
+              .label = tr("settings.schema.panels.control-center-theme-export.action"),
+              .action = env.openThemeExportDialog,
+              .glyph = "download",
+          },
           "theme toml export backup"
       ));
     }
     if (env.openThemeImportDialog) {
       entries.push_back(makeEntry(
-          SettingsSection::ControlCenter, "theme-file", "Importar theme.toml",
-          "Importa theme.toml con backup y limpia en settings.toml las claves cubiertas para que sea persistente tras reiniciar.",
+          SettingsSection::ControlCenter, "theme-file",
+          tr("settings.schema.panels.control-center-theme-import.label"),
+          tr("settings.schema.panels.control-center-theme-import.description"),
           {"control_center", "theme", "import"},
-          ButtonSetting{.label = "Importar", .action = env.openThemeImportDialog, .glyph = "upload"},
+          ButtonSetting{
+              .label = tr("settings.schema.panels.control-center-theme-import.action"),
+              .action = env.openThemeImportDialog,
+              .glyph = "upload",
+          },
           "theme toml import backup persistent"
       ));
     }

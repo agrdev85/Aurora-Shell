@@ -386,6 +386,7 @@ namespace settings {
     case SettingsSection::Location:
     case SettingsSection::Calendar:
       return true;
+    case SettingsSection::Presets:
     case SettingsSection::Services:
     case SettingsSection::Wallpaper:
     case SettingsSection::Desktop:
@@ -431,6 +432,7 @@ namespace settings {
       return i18n::tr("settings.window.offline-mode-notice.calendar");
     case SettingsSection::Location:
       return i18n::tr("settings.window.offline-mode-notice.location");
+    case SettingsSection::Presets:
     case SettingsSection::Services:
     case SettingsSection::Wallpaper:
     case SettingsSection::Desktop:

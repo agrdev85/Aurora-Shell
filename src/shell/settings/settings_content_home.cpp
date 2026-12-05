@@ -5,6 +5,7 @@
 #include "i18n/i18n.h"
 #include "shell/aurora_neon_style.h"
 #include "shell/settings/settings_content_common.h"
+#include "shell/settings/settings_page_view.h"
 #include "system/system_monitor_service.h"
 #include "ui/builders.h"
 #include "ui/controls/box.h"
@@ -13,7 +14,6 @@
 #include "ui/controls/glyph.h"
 #include "ui/controls/label.h"
 #include "ui/controls/ring.h"
-#include "ui/controls/toggle.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 
@@ -135,25 +135,17 @@ namespace settings {
     );
     Flex* root = section.get();
 
-    {
-      auto titleRow = ui::row(
-          {.align = FlexAlign::Center, .gap = Style::spaceSm * scale, .fillWidth = true},
-          ui::glyph({
-              .glyph = "home",
-              .glyphSize = Style::fontSizeHeader * scale,
-              .color = colorSpecFromRole(ColorRole::Primary),
-          }),
-          makeText(
-              i18n::tr("settings.navigation.sections.home"), Style::fontSizeHeader * scale, ColorRole::Primary,
-              FontWeight::Bold
-          )
-      );
-      if (ctx.pageTitleRow != nullptr && ctx.pageTitleRow->children().empty()) {
-        ctx.pageTitleRow->addChild(std::move(titleRow));
-      } else {
-        root->addChild(std::move(titleRow));
-      }
-    }
+    setupSettingsPageHeader(
+        *root,
+        SettingsPageHeaderProps{
+            .title = i18n::tr("settings.navigation.sections.home"),
+            .glyph = "home",
+            .description = "",
+            .scale = scale,
+            .searchQuery = ctx.searchQuery,
+            .pageTitleRow = ctx.pageTitleRow,
+        }
+    );
 
     auto hero = ui::row(
         {.align = FlexAlign::Center,
@@ -198,22 +190,6 @@ namespace settings {
                     FontWeight::Normal
                 )
             )
-        ),
-        ui::row(
-            {.align = FlexAlign::Center, .gap = Style::spaceSm * scale},
-            makeText(
-                i18n::tr("settings.home.dashboard.advanced"), Style::fontSizeCaption * scale,
-                ColorRole::OnSurfaceVariant, FontWeight::Normal
-            ),
-            ui::toggle({
-                .checked = ctx.showAdvanced,
-                .scale = scale,
-                .onChange = [set = std::move(ctx.setShowAdvanced)](bool value) {
-                  if (set) {
-                    set(value);
-                  }
-                },
-            })
         )
     );
     root->addChild(std::move(hero));
@@ -350,7 +326,7 @@ namespace settings {
       const std::vector<std::pair<std::string, std::string>> quick{
           {"appearance", i18n::tr("settings.home.cards.appearance")},
           {"panels",     i18n::tr("settings.entities.bar.label", "name", "bar")},
-          {"widgets",    i18n::tr("settings.navigation.sections.widgets")},
+          {"presets",    i18n::tr("settings.navigation.sections.presets")},
           {"niri",       i18n::tr("settings.navigation.sections.niri")},
           {"network",    i18n::tr("settings.navigation.sections.network")},
       };

@@ -191,6 +191,8 @@ public:
   );
   bool clearOverride(const std::vector<std::string>& path);
   bool clearOverrides(const std::vector<std::vector<std::string>>& paths, bool* changed);
+  // Clears persisted overrides covered by a preset so settings.toml does not mask it.
+  bool clearOverridesForPreset(const std::filesystem::path& presetFileOrBundle, bool* changed);
   bool renameOverrideTable(const std::vector<std::string>& oldPath, const std::vector<std::string>& newPath);
 
   static BarConfig resolveForOutput(const BarConfig& base, const WaylandOutput& output);

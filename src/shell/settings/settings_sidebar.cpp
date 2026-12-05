@@ -1,10 +1,10 @@
 #include "shell/settings/settings_sidebar.h"
 
 #include "app/build_info.h"
-#include "config/ordering.h"
 #include "i18n/i18n.h"
 #include "render/core/renderer.h"
 #include "shell/aurora_neon_style.h"
+#include "shell/settings/settings_navigation.h"
 #include "shell/settings/settings_registry.h"
 #include "ui/builders.h"
 #include "ui/controls/image.h"
@@ -17,6 +17,8 @@
 #include <cctype>
 #include <format>
 #include <functional>
+#include <memory>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -37,24 +39,25 @@ namespace settings {
     }
 
     void applyActiveNavStyle(Button& button, float scale) {
-    (void)scale;
-    const ColorSpec fill = colorSpecFromRole(ColorRole::PrimaryContainer, 0.88F);
-    const ColorSpec hover = colorSpecFromRole(ColorRole::PrimaryContainer, 1.0F);
-    const ColorSpec border = colorSpecFromRole(ColorRole::Primary, 0.55F);
-    const ColorSpec label = colorSpecFromRole(ColorRole::OnPrimaryContainer);
-    Button::ButtonPalette palette;
-    palette.borderWidth = Style::buttonBordersEnabled() ? Style::borderWidth : 0.0F;
-    palette.normal = {fill, border, label};
-    palette.hover = {hover, border, label};
-    palette.pressed = {hover, border, label};
-    palette.disabled = {fill, border, colorSpecFromRole(ColorRole::OnSurface, Style::disabledAlpha)};
-    palette.selected = {fill, border, label};
-    button.setCustomPalette(std::move(palette));
-    button.setGradientFill(fill, hover, GradientDirection::Horizontal);
-  }
+      (void)scale;
+      const ColorSpec fill = colorSpecFromRole(ColorRole::PrimaryContainer, 0.88F);
+      const ColorSpec hover = colorSpecFromRole(ColorRole::PrimaryContainer, 1.0F);
+      const ColorSpec border = colorSpecFromRole(ColorRole::Primary, 0.55F);
+      const ColorSpec label = colorSpecFromRole(ColorRole::OnPrimaryContainer);
+      Button::ButtonPalette palette;
+      palette.borderWidth = Style::buttonBordersEnabled() ? Style::borderWidth : 0.0F;
+      palette.normal = {fill, border, label};
+      palette.hover = {hover, border, label};
+      palette.pressed = {hover, border, label};
+      palette.disabled = {fill, border, colorSpecFromRole(ColorRole::OnSurface, Style::disabledAlpha)};
+      palette.selected = {fill, border, label};
+      button.setCustomPalette(std::move(palette));
+      button.setGradientFill(fill, hover, GradientDirection::Horizontal);
+    }
 
     void addStyledNavButton(
-        RovingListNavHost& nav, std::unique_ptr<Button> button, std::function<void()> onClick, float scale, bool selected
+        RovingListNavHost& nav, std::unique_ptr<Button> button, std::function<void()> onClick, float scale,
+        bool selected
     ) {
       Button* raw = button.get();
       nav.registerItem(raw, std::move(onClick));
@@ -101,8 +104,6 @@ namespace settings {
       }
     }
 
-
-    // Primary sidebar nav style: top-level section rows with a bolder label.
     std::unique_ptr<Button> makePrimaryNavButton(
         std::string_view glyph, std::string text, float scale, bool selected, std::function<void()> onClick
     ) {
@@ -130,9 +131,11 @@ namespace settings {
               palette.normal = {
                   clearColorSpec(), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface, 0.85F)};
               palette.hover = {
-                  colorSpecFromRole(ColorRole::OnSurface, 0.05F), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)};
+                  colorSpecFromRole(ColorRole::OnSurface, 0.05F), clearColorSpec(),
+                  colorSpecFromRole(ColorRole::OnSurface)};
               palette.pressed = {
-                  colorSpecFromRole(ColorRole::OnSurface, 0.08F), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)};
+                  colorSpecFromRole(ColorRole::OnSurface, 0.08F), clearColorSpec(),
+                  colorSpecFromRole(ColorRole::OnSurface)};
               palette.disabled = {
                   clearColorSpec(), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface, Style::disabledAlpha)};
               palette.selected = palette.normal;
@@ -143,7 +146,6 @@ namespace settings {
       });
     }
 
-    // Secondary sidebar nav style: indented compact rows for bars and monitors.
     std::unique_ptr<Button> makeSecondaryNavButton(
         std::string_view glyph, std::string text, float scale, bool selected, std::function<void()> onClick
     ) {
@@ -201,12 +203,91 @@ namespace settings {
       });
     }
 
+    void addGroupHeader(RovingListNavHost& nav, std::string text, float scale) {
+      auto header = ui::row({
+          .align = FlexAlign::Center,
+          .fillWidth = true,
+          .configure = [scale](Flex& flex) {
+            flex.setPadding(
+                Style::spaceMd * scale, kPrimaryNavPaddingH * scale, Style::spaceXs * scale,
+                kPrimaryNavPaddingH * scale
+            );
+          },
+      });
+      header->addChild(ui::label({
+          .text = std::move(text),
+          .fontSize = Style::fontSizeMini * scale,
+          .fontWeight = FontWeight::Bold,
+          .color = colorSpecFromRole(ColorRole::OnSurfaceVariant, 0.7F),
+      }));
+      nav.addChild(std::move(header));
+    }
+
+    std::unique_ptr<Flex> makeSidebarToggleRow(
+        std::string text, bool checked, float scale, std::function<void(bool)> onChange
+    ) {
+      return ui::row(
+          {
+              .align = FlexAlign::Center,
+              .justify = FlexJustify::SpaceBetween,
+              .gap = Style::spaceSm * scale,
+              .fillWidth = true,
+              .configure = [scale](Flex& flex) {
+                flex.setPadding(
+                    Style::spaceXs * scale, kPrimaryNavPaddingH * scale, Style::spaceXs * scale,
+                    kPrimaryNavPaddingH * scale
+                );
+              },
+          },
+          ui::label({
+              .text = std::move(text),
+              .fontSize = Style::fontSizeCaption * scale,
+              .fontWeight = FontWeight::Normal,
+              .color = colorSpecFromRole(ColorRole::OnSurface, 0.85F),
+          }),
+          ui::toggle({
+              .checked = checked,
+              .scale = scale,
+              .onChange = std::move(onChange),
+          })
+      );
+    }
+
+    std::unique_ptr<Flex> makeSidebarActionRow(
+        std::string text, ButtonVariant variant, float scale, std::function<void()> onClick
+    ) {
+      auto row = ui::row({
+          .align = FlexAlign::Center,
+          .fillWidth = true,
+          .configure = [scale](Flex& flex) {
+            flex.setPadding(
+                Style::spaceXs * scale, kPrimaryNavPaddingH * scale, Style::spaceXs * scale,
+                kPrimaryNavPaddingH * scale
+            );
+          },
+      });
+      row->addChild(ui::button({
+          .text = std::move(text),
+          .fontSize = Style::fontSizeCaption * scale,
+          .variant = variant,
+          .minHeight = Style::controlHeightSm * scale,
+          .paddingV = Style::spaceXs * scale,
+          .paddingH = Style::spaceSm * scale,
+          .styleRadius = Style::radiusMd,
+          .styleRadiusScale = scale,
+          .flexGrow = 1.0F,
+          .onClick = std::move(onClick),
+      }));
+      return row;
+    }
+
   } // namespace
 
   std::unique_ptr<Flex> buildSettingsSidebar(SettingsSidebarContext ctx) {
     const Config& cfg = ctx.config;
     std::vector<std::string> existingBarNames = ctx.availableBars;
     const std::string nextBarName = nextAvailableBarName(existingBarNames);
+    const NavigationModel navigation = buildSettingsNavigation(cfg, ctx.sections);
 
     auto* scroll = &ctx.contentScrollState;
     auto* selectedSection = &ctx.selectedSection;
@@ -260,202 +341,48 @@ namespace settings {
     sidebarNav->setPadding(kSidebarPadding * scale);
     RovingListNavHost* nav = sidebarNav.get();
 
-    std::vector<SettingsSection> orderedSections = ctx.sections;
-    if (const auto* pack = activeVisualPack(cfg); pack != nullptr && pack->layout.settings.sidebarOrder.has_value()
-        && !pack->layout.settings.sidebarOrder->empty()) {
-      orderedSections = aurora::config::applyPreferredOrder(
-          std::move(orderedSections), *pack->layout.settings.sidebarOrder,
-          [](SettingsSection section) { return std::string(settingsSectionId(section)); }
-      );
-    } else {
-      const std::vector<std::string> defaultSidebarOrder{
-          "home", "appearance", "desktop", "niri", "dock", "panels", "bar", "display", "keyboard"};
-      std::vector<SettingsSection> filtered;
-      for (const auto& section : orderedSections) {
-        const std::string id(settingsSectionId(section));
-        if (std::ranges::contains(defaultSidebarOrder, id)) {
-          filtered.push_back(section);
-        }
-      }
-      if (!filtered.empty()) {
-        orderedSections = aurora::config::applyPreferredOrder(
-            std::move(filtered), defaultSidebarOrder,
-            [](SettingsSection section) { return std::string(settingsSectionId(section)); }
-        );
-      }
-    }
-    // --- filter to only the sections we want in the sidebar ---
-    // (the rest remain reachable via search or “Modo Avanzado”)
-    const std::vector<std::string_view> desiredIds = {
-        "home",
-        "appearance",
-        "desktop",
-        "niri",
-        "keyboard",
-        "plugins",
-    };
-    std::vector<SettingsSection> filtered;
-    for (const auto& s : orderedSections) {
-        if (std::find(desiredIds.begin(), desiredIds.end(), settingsSectionId(s)) != desiredIds.end())
-            filtered.push_back(s);
-    }
-    const auto& sectionsToShow = filtered;
-    for (const auto& section : sectionsToShow) {
+    const auto addMonitorItem = [&](
+                                    SettingsSection section, std::string_view label, std::string context,
+                                    const std::string& barName, bool selected
+                                ) {
+      const std::string contextCopy = context;
       const std::string sectionId(settingsSectionId(section));
-      const bool selected = showActiveTab
-          && sectionId == *selectedSection
-          && (section != SettingsSection::Dock || selectedMonitorOverride->empty());
-      const auto onClick = [selectedSection, scroll, sectionId, searchActive, clearTransientState, clearSearchQuery,
-                            requestRebuild, selectedMonitorOverride] {
-        if (searchActive || *selectedSection != sectionId) {
+      const auto onClick = [selectedSection, selectedBarName, selectedMonitorOverride, scroll, section, sectionId,
+                            barName, contextCopy, searchActive, clearTransientState, clearSearchQuery, requestRebuild] {
+        if (searchActive
+            || *selectedSection != sectionId
+            || (section == SettingsSection::Bar && *selectedBarName != barName)
+            || *selectedMonitorOverride != contextCopy) {
           scroll->offset = 0.0F;
         }
         *selectedSection = sectionId;
-        selectedMonitorOverride->clear();
+        if (section == SettingsSection::Bar) {
+          *selectedBarName = barName;
+        }
+        *selectedMonitorOverride = contextCopy;
         clearSearchQuery();
         clearTransientState();
         requestRebuild();
       };
       addStyledNavButton(
           *nav,
-          makePrimaryNavButton(
-              sectionGlyph(section), i18n::tr(settingsSectionLabelKey(section)), scale, selected, onClick
+          makeSecondaryNavButton(
+              "device-desktop", i18n::tr("settings.entities.monitor-override.label", "name", label), scale, selected,
+              onClick
           ),
           onClick, scale, selected
       );
+    };
 
-      if (section != SettingsSection::Dock) {
-        continue;
-      }
-      for (const auto& override : cfg.dock.monitorOverrides) {
-        const bool overrideSelected =
-            showActiveTab && *selectedSection == "dock" && *selectedMonitorOverride == override.tableName;
-        const std::string tableName = override.tableName;
-        const std::string label = override.match;
-        const auto onMonitorClick = [selectedSection, selectedMonitorOverride, scroll, tableName, searchActive,
-                                     clearTransientState, clearSearchQuery, requestRebuild] {
-          if (searchActive || *selectedSection != "dock" || *selectedMonitorOverride != tableName) {
-            scroll->offset = 0.0F;
-          }
-          *selectedSection = "dock";
-          *selectedMonitorOverride = tableName;
-          clearSearchQuery();
-          clearTransientState();
-          requestRebuild();
-        };
-        addStyledNavButton(
-            *nav,
-            makeSecondaryNavButton(
-                "device-desktop", i18n::tr("settings.entities.monitor-override.label", "name", label), scale,
-                overrideSelected, onMonitorClick
-            ),
-            onMonitorClick, scale, overrideSelected
-        );
-      }
-      if (*selectedSection == "dock") {
-        const auto onNewDockMonitorClick = [openDockMonitorOverrideCreate, clearTransientState] {
-          clearTransientState();
+    const auto addNewMonitorAction = [&](SettingsSection section, const std::string& barName) {
+      const auto onNewMonitorClick = [openMonitorOverrideCreate, openDockMonitorOverrideCreate, section, barName,
+                                      clearTransientState] {
+        clearTransientState();
+        if (section == SettingsSection::Dock) {
           if (openDockMonitorOverrideCreate) {
             openDockMonitorOverrideCreate();
           }
-        };
-        addNavButton(
-            *nav,
-            ui::button({
-                .text = i18n::tr("settings.entities.monitor-override.new"),
-                .glyph = "add",
-                .fontSize = Style::fontSizeCaption * scale,
-                .glyphSize = Style::fontSizeCaption * scale,
-                .contentAlign = ButtonContentAlign::Start,
-                .variant = ButtonVariant::Ghost,
-                .minHeight = Style::controlHeightSm * scale,
-                .paddingTop = Style::spaceXs * scale,
-                .paddingRight = Style::spaceMd * scale,
-                .paddingBottom = Style::spaceXs * scale,
-                .paddingLeft = Style::spaceLg * scale,
-                .gap = Style::spaceXs * scale,
-                .styleRadius = Style::radiusMd,
-                .styleRadiusScale = scale,
-                .onClick = onNewDockMonitorClick,
-                .configure = [](Button& button) { button.setTabStop(false); },
-            }),
-            onNewDockMonitorClick
-        );
-      }
-    }
-
-    for (const auto& barName : ctx.availableBars) {
-      const bool barSelected =
-          showActiveTab && *selectedSection == "bar" && *selectedBarName == barName && selectedMonitorOverride->empty();
-      const auto onBarClick = [selectedSection, selectedBarName, selectedMonitorOverride, scroll, barName, searchActive,
-                               clearTransientState, clearSearchQuery, requestRebuild] {
-        if (searchActive
-            || *selectedSection != "bar"
-            || *selectedBarName != barName
-            || !selectedMonitorOverride->empty()) {
-          scroll->offset = 0.0F;
-        }
-        *selectedSection = "bar";
-        *selectedBarName = barName;
-        selectedMonitorOverride->clear();
-        clearSearchQuery();
-        clearTransientState();
-        requestRebuild();
-      };
-      addStyledNavButton(
-          *nav,
-          makePrimaryNavButton(
-              sectionGlyph(SettingsSection::Bar), i18n::tr("settings.entities.bar.label", "name", barName), scale,
-              barSelected, onBarClick
-          ),
-          onBarClick, scale, barSelected
-      );
-
-      const auto* bar = settings::findBar(cfg, barName);
-      if (bar == nullptr) {
-        continue;
-      }
-
-      for (const auto& ovr : bar->monitorOverrides) {
-        const bool ovrSelected = showActiveTab
-            && *selectedSection == "bar"
-            && *selectedBarName == barName
-            && *selectedMonitorOverride == ovr.match;
-        auto match = ovr.match;
-        const auto onMonitorClick = [selectedSection, selectedBarName, selectedMonitorOverride, scroll, barName, match,
-                                     searchActive, clearTransientState, clearSearchQuery, requestRebuild] {
-          if (searchActive
-              || *selectedSection != "bar"
-              || *selectedBarName != barName
-              || *selectedMonitorOverride != match) {
-            scroll->offset = 0.0F;
-          }
-          *selectedSection = "bar";
-          *selectedBarName = barName;
-          *selectedMonitorOverride = match;
-          clearSearchQuery();
-          clearTransientState();
-          requestRebuild();
-        };
-        addStyledNavButton(
-            *nav,
-            makeSecondaryNavButton(
-                "device-desktop", i18n::tr("settings.entities.monitor-override.label", "name", ovr.match), scale,
-                ovrSelected, onMonitorClick
-            ),
-            onMonitorClick, scale, ovrSelected
-        );
-      }
-
-      if (*selectedSection != "bar" || *selectedBarName != barName) {
-        continue;
-      }
-
-      // Secondary sidebar action style: same compact indentation as monitor rows. Opens the create
-      // flow in a modal (wide enough for the output picker) rather than expanding it inline here.
-      const auto onNewMonitorClick = [openMonitorOverrideCreate, barName, clearTransientState] {
-        clearTransientState();
-        if (openMonitorOverrideCreate) {
+        } else if (openMonitorOverrideCreate) {
           openMonitorOverrideCreate(barName);
         }
       };
@@ -481,9 +408,96 @@ namespace settings {
           }),
           onNewMonitorClick
       );
+    };
+
+    const auto addStaticItem = [&](const NavItem& item) {
+      const std::string sectionId(settingsSectionId(item.section));
+      const bool selected = showActiveTab
+          && sectionId == *selectedSection
+          && (item.section != SettingsSection::Dock || selectedMonitorOverride->empty());
+      const auto onClick = [selectedSection, scroll, sectionId, searchActive, clearTransientState, clearSearchQuery,
+                            requestRebuild, selectedMonitorOverride] {
+        if (searchActive || *selectedSection != sectionId) {
+          scroll->offset = 0.0F;
+        }
+        *selectedSection = sectionId;
+        selectedMonitorOverride->clear();
+        clearSearchQuery();
+        clearTransientState();
+        requestRebuild();
+      };
+      addStyledNavButton(
+          *nav,
+          makePrimaryNavButton(item.glyph, i18n::tr(item.labelKey), scale, selected, onClick),
+          onClick, scale, selected
+      );
+    };
+
+    const auto addBarItem = [&](const NavItem& item) {
+      const std::string barName = item.context;
+      const bool selected = showActiveTab && *selectedSection == "bar" && *selectedBarName == barName
+          && selectedMonitorOverride->empty();
+      const auto onClick = [selectedSection, selectedBarName, selectedMonitorOverride, scroll, barName, searchActive,
+                            clearTransientState, clearSearchQuery, requestRebuild] {
+        if (searchActive
+            || *selectedSection != "bar"
+            || *selectedBarName != barName
+            || !selectedMonitorOverride->empty()) {
+          scroll->offset = 0.0F;
+        }
+        *selectedSection = "bar";
+        *selectedBarName = barName;
+        selectedMonitorOverride->clear();
+        clearSearchQuery();
+        clearTransientState();
+        requestRebuild();
+      };
+      addStyledNavButton(
+          *nav,
+          makePrimaryNavButton(
+              item.glyph, i18n::tr(item.labelKey, "name", item.labelArgument), scale, selected, onClick
+          ),
+          onClick, scale, selected
+      );
+      for (const auto& child : item.children) {
+        const bool childSelected = showActiveTab && *selectedSection == "bar" && *selectedBarName == barName
+            && *selectedMonitorOverride == child.context;
+        addMonitorItem(SettingsSection::Bar, child.labelArgument, child.context, barName, childSelected);
+      }
+      if (*selectedSection == "bar" && *selectedBarName == barName) {
+        addNewMonitorAction(SettingsSection::Bar, barName);
+      }
+    };
+
+    for (const auto& item : navigation.pinned) {
+      addStaticItem(item);
     }
 
-    // Primary sidebar action style: same scale as top-level section rows.
+    for (const auto& group : navigation.groups) {
+      if (group.advanced && !ctx.showAdvanced) {
+        continue;
+      }
+      addGroupHeader(*nav, i18n::tr(group.labelKey), scale);
+      for (const auto& item : group.items) {
+        if (item.section == SettingsSection::Bar) {
+          addBarItem(item);
+          continue;
+        }
+        addStaticItem(item);
+        if (item.section != SettingsSection::Dock) {
+          continue;
+        }
+        for (const auto& child : item.children) {
+          const bool childSelected = showActiveTab && *selectedSection == "dock"
+              && *selectedMonitorOverride == child.context;
+          addMonitorItem(SettingsSection::Dock, child.labelArgument, child.context, {}, childSelected);
+        }
+        if (*selectedSection == "dock") {
+          addNewMonitorAction(SettingsSection::Dock, {});
+        }
+      }
+    }
+
     const auto onNewBarClick = [creatingBarName, nextBarName, clearTransientState, requestRebuild] {
       clearTransientState();
       *creatingBarName = nextBarName;
@@ -578,7 +592,10 @@ namespace settings {
         .align = FlexAlign::Center,
         .gap = Style::spaceXs * scale,
         .configure = [scale](Flex& flex) {
-          flex.setPadding(Style::spaceMd * scale, 0.0F, Style::spaceXs * scale, 0.0F);
+          flex.setPadding(
+              Style::spaceMd * scale, kPrimaryNavPaddingH * scale, Style::spaceXs * scale,
+              kPrimaryNavPaddingH * scale
+          );
         },
     });
     logoRow->addChild(ui::image({
@@ -609,13 +626,73 @@ namespace settings {
     }));
     logoRow->addChild(std::move(brandColumn));
     sidebar->addChild(std::move(logoRow));
+
+    Input* searchInput = nullptr;
+    auto searchRow = ui::row({
+        .align = FlexAlign::Center,
+        .fillWidth = true,
+        .configure = [scale](Flex& flex) {
+          flex.setPadding(
+              Style::spaceMd * scale, kPrimaryNavPaddingH * scale, Style::spaceXs * scale,
+              kPrimaryNavPaddingH * scale
+          );
+        },
+    });
+    searchRow->addChild(ui::input({
+        .out = &searchInput,
+        .value = ctx.searchQuery,
+        .placeholder = i18n::tr("settings.window.search-placeholder"),
+        .fontSize = Style::fontSizeCaption * scale,
+        .controlHeight = Style::controlHeightSm * scale,
+        .horizontalPadding = Style::spaceSm * scale,
+        .clearButtonEnabled = true,
+        .height = Style::controlHeightSm * scale,
+        .flexGrow = 1.0F,
+        .onChange = ctx.onSearchChange,
+    }));
+    if (searchInput != nullptr && searchInput->inputArea() != nullptr) {
+      searchInput->inputArea()->setTabFocusKey("settings.search");
+    }
+    sidebar->addChild(std::move(searchRow));
     sidebar->addChild(std::move(sidebarNav));
+
+    auto footer = ui::column({
+        .align = FlexAlign::Stretch,
+        .gap = 0.0F,
+        .fillWidth = true,
+        .configure = [scale](Flex& flex) {
+          flex.setPadding(Style::spaceSm * scale, 0.0F, Style::spaceSm * scale, 0.0F);
+        },
+    });
+    footer->addChild(ui::separator());
+    footer->addChild(makeSidebarToggleRow(
+        i18n::tr("settings.home.dashboard.advanced"), ctx.showAdvanced, scale, ctx.setShowAdvanced
+    ));
+    footer->addChild(makeSidebarToggleRow(
+        i18n::tr("settings.window.filter-overridden"), ctx.showOverriddenOnly, scale, ctx.setShowOverriddenOnly
+    ));
+    if (ctx.translatorMode) {
+      footer->addChild(
+          makeSidebarToggleRow("en", ctx.forceEnTranslation, scale, ctx.setForceEnTranslation)
+      );
+    }
+    if (!ctx.resetPagePaths.empty()) {
+      footer->addChild(makeSidebarActionRow(
+          ctx.resetPagePending ? i18n::tr("settings.window.reset-page-confirm")
+                               : i18n::tr("settings.window.reset-page"),
+          ctx.resetPagePending ? ButtonVariant::Destructive : ButtonVariant::Ghost, scale, ctx.resetPage
+      ));
+    }
+    sidebar->addChild(std::move(footer));
 
     if (ctx.outNav != nullptr) {
       *ctx.outNav = nav;
     }
     if (ctx.outLogo != nullptr) {
       *ctx.outLogo = logo;
+    }
+    if (ctx.outSearchInput != nullptr) {
+      *ctx.outSearchInput = searchInput;
     }
 
     return sidebarScroll;

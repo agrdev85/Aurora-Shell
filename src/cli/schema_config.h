@@ -81,10 +81,11 @@ namespace aurora::cli {
       },
       Flag{"--section", {}, "<key>", "Only export this root section (repeatable)", {}, {}, true, false},
       Flag{"--sign", {}, "", "Sign the exported preset with the local key", {}, {}, false, false},
+      Flag{"--bundle", {}, "", "Export as a preset bundle directory", {}, {}, false, false},
   };
   inline constexpr Command kConfigExportPresetCmd{
       "export-preset",
-      "Export the active config as an .aurora-preset file",
+      "Export the active config as an .aurora-preset file or bundle directory",
       {},
       {},
       kConfigExportPresetFlags,
@@ -94,7 +95,7 @@ namespace aurora::cli {
   };
 
   inline constexpr std::array kConfigImportPresetPositionals{
-      Positional{"file", "Preset TOML file to import", {}, true, false, false},
+      Positional{"file", "Preset TOML file or bundle directory to import", {}, true, false, false},
   };
   inline constexpr Command kConfigImportPresetCmd{
       "import-preset",

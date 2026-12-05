@@ -24,9 +24,6 @@ namespace settings {
     INetworkService* network = nullptr;
 
     std::function<void(std::string sectionId)> selectSection;
-    bool showAdvanced = false;
-    std::function<void(bool)> setShowAdvanced;
-    std::function<void()> requestContentRebuild;
   };
 
   void addSettingsHome(Flex& content, SettingsHomeContext ctx);

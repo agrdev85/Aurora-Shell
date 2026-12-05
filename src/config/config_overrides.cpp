@@ -2,6 +2,7 @@
 #include "config/config_merge.h"
 #include "config/config_service.h"
 #include "config/config_validate.h"
+#include "config/preset_manager.h"
 #include "config/schema/ranges.h"
 #include "config/widget_config.h"
 #include "core/files/resource_paths.h"
@@ -2087,6 +2088,12 @@ bool ConfigService::clearOverride(const std::vector<std::string>& path) {
 
 bool ConfigService::clearOverrides(const std::vector<std::vector<std::string>>& paths, bool* changed) {
   return mutateOverrides({}, paths, changed);
+}
+
+bool ConfigService::clearOverridesForPreset(
+    const std::filesystem::path& presetFileOrBundle, bool* changed
+) {
+  return clearOverrides(aurora::config::PresetManager::overridePaths(presetFileOrBundle), changed);
 }
 
 bool ConfigService::resetBarLaneOverride(const std::vector<std::string>& lanePath, bool* changed) {

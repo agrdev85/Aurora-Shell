@@ -2133,6 +2133,10 @@ void ConfigService::registerIpc(IpcService& ipc) {
     }
     auto result = aurora::config::PresetManager::applyPreset(m_configDir, (*parts)[0]);
     if (!result.ok) return "error: " + result.message + "\n";
+    bool changed = false;
+    if (!clearOverridesForPreset(aurora::config::PresetManager::presetPath(m_configDir), &changed)) {
+      return "error: failed to update settings.toml\n";
+    }
     forceReload();
     return "ok\n";
   });

@@ -8,6 +8,7 @@
 #include "shell/settings/bar_widget_editor.h"
 #include "shell/settings/settings_content_common.h"
 #include "shell/settings/settings_control_factory.h"
+#include "shell/settings/settings_page_view.h"
 #include "ui/builders.h"
 #include "ui/controls/box.h"
 #include "ui/controls/button.h"
@@ -168,26 +169,23 @@ namespace settings {
     };
 
     const auto makeSection = [&](std::string_view title, SettingsSection sectionKey) -> Flex* {
-      auto titleRow = ui::row(
-          {.align = FlexAlign::Center, .gap = Style::spaceSm * scale},
-          ui::glyph({
-              .glyph = std::string(sectionGlyph(sectionKey)),
-              .glyphSize = Style::fontSizeHeader * scale,
-              .color = colorSpecFromRole(ColorRole::Primary),
-          }),
-          makeLabel(title, Style::fontSizeHeader * scale, colorSpecFromRole(ColorRole::Primary), FontWeight::Bold)
-      );
       auto section = ui::column({
           .align = FlexAlign::Stretch,
           .gap = Style::spaceSm * scale,
           .padding = Style::spaceLg * scale,
           .fill = clearColorSpec(),
       });
-      if (ctx.pageTitleRow != nullptr && ctx.searchQuery.empty() && ctx.pageTitleRow->children().empty()) {
-        ctx.pageTitleRow->addChild(std::move(titleRow));
-      } else {
-        section->addChild(std::move(titleRow));
-      }
+      setupSettingsPageHeader(
+          *section,
+          SettingsPageHeaderProps{
+              .title = title,
+              .glyph = sectionGlyph(sectionKey),
+              .description = "",
+              .scale = scale,
+              .searchQuery = ctx.searchQuery,
+              .pageTitleRow = ctx.pageTitleRow,
+          }
+      );
       auto* raw = section.get();
       content.addChild(std::move(section));
       return raw;
@@ -1391,20 +1389,17 @@ namespace settings {
 
     std::unordered_map<std::string, Button*> pillByGroup;
     if (collapsibleGroups && ctx.groupJumpRow != nullptr) {
+      std::vector<GroupPillProps> groupPills;
       for (const auto& group : pageGroupKeys) {
-        Button* pill = nullptr;
-        ctx.groupJumpRow->addChild(
-            ui::button({
-                .out = &pill,
-                .text = groupLabel(group),
-                .fontSize = Style::fontSizeCaption * scale,
-                .variant = expandedGroups->contains(group) ? ButtonVariant::Primary : ButtonVariant::Default,
-                .styleRadius = Style::radiusMd,
-                .styleRadiusScale = scale,
-            })
-        );
-        pillByGroup.emplace(group, pill);
+        const std::string g = group;
+        groupPills.push_back(GroupPillProps{
+            .id = g,
+            .label = groupLabel(g),
+            .active = expandedGroups->contains(g),
+            .onClick = {},
+        });
       }
+      setupSettingsPagePills(*ctx.groupJumpRow, ctx.searchQuery, groupPills, &pillByGroup);
     }
 
     for (const std::size_t entryIndex : entryOrder) {

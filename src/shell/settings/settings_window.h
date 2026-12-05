@@ -175,17 +175,19 @@ private:
   void buildScene(std::uint32_t width, std::uint32_t height);
   void rebuildSettingsContent();
   void setShowAdvanced(bool value);
+  void setShowOverriddenOnly(bool value);
+  void setForceEnTranslation(bool value);
+  void onSearchChanged(const std::string& value);
   settings::RegistryEnvironment buildRegistryEnvironment() const;
   std::vector<settings::SelectOption> availableOutputs() const;
   void refreshSettingsRegistry(const Config& cfg);
   void syncSelectedBarState(const Config& cfg, const std::vector<std::string>& availableBars);
   [[nodiscard]] std::unique_ptr<Flex> buildHeaderRow(float scale, const Config& cfg);
-  [[nodiscard]] std::unique_ptr<Flex>
-  buildFilterRow(float scale, const std::string& resetPageScope, std::vector<std::vector<std::string>> resetPagePaths);
   [[nodiscard]] std::unique_ptr<Flex> buildStatusRow(float scale);
   [[nodiscard]] std::unique_ptr<Flex> buildBody(
       float scale, const Config& cfg, const std::vector<settings::SettingsSection>& sections,
-      const std::vector<std::string>& availableBars
+      const std::vector<std::string>& availableBars, const std::string& resetPageScope,
+      std::vector<std::vector<std::string>> resetPagePaths
   );
   std::vector<settings::SelectOption> batteryDeviceOptions() const;
   // Bindable IPC commands, for the bar widget gesture action picker.
@@ -200,10 +202,8 @@ private:
       const std::vector<std::pair<std::vector<std::string>, ConfigOverrideValue>>& overrides
   );
   [[nodiscard]] bool tryPatchSettingsRegistryResetValues(const std::vector<std::vector<std::string>>& paths);
-  void rebuildFilterRow(float scale);
   void requestSceneRebuild();
-  void
-  requestContentRebuild(bool refreshRegistry = false, bool refreshFilterRow = false, bool rebuildEditorSheet = false);
+  void requestContentRebuild(bool refreshRegistry = false, bool rebuildEditorSheet = false);
   void scheduleDeferredRebuild();
   void markPluginListDirty();
   void refreshPluginListIfNeeded();
@@ -228,6 +228,7 @@ private:
   void openSearchPickerPopup(settings::SearchPickerOpenRequest request);
   void openMonitorOverrideCreateDialog(std::optional<std::string> barName);
   void openEffectPresetNameDialog(bool renaming);
+  void openPresetSaveDialog();
   void openEffectPresetDeleteDialog();
   void resetEffectPresets();
   void openSessionActionEntryEditor(std::size_t index);
@@ -331,7 +332,6 @@ private:
   Flex* m_mainContainer = nullptr; // Outer Flex inside m_sceneRoot, sized to the window
   Box* m_panelBackground = nullptr;
   Node* m_headerRow = nullptr;
-  Node* m_filterRow = nullptr;
   Button* m_actionsMenuButton = nullptr;
   Flex* m_contentContainer = nullptr;
   Flex* m_pageTitleRow = nullptr;
@@ -365,11 +365,9 @@ private:
   bool m_rebuildRequested = false;
   bool m_contentRebuildRequested = false;
   bool m_settingsRegistryRefreshRequested = false;
-  bool m_filterRowRefreshRequested = false;
   bool m_deferredRebuildQueued = false;
   bool m_deferredSceneRebuild = false;
   bool m_deferredRefreshRegistry = false;
-  bool m_deferredRefreshFilterRow = false;
   bool m_deferredRebuildEditorSheet = false;
   bool m_focusSearchOnRebuild = false;
   Input* m_settingsSearchInput = nullptr;
@@ -416,6 +414,7 @@ private:
   std::string m_selectedBarName;
   std::string m_selectedMonitorOverride;
   std::string m_selectedSection;
+  std::size_t m_presetsTab = 0;
   std::string m_reopenAfterWidgetEditorSection;
   std::string m_statusMessage;
   std::string m_pendingResetPageScope;

@@ -2045,7 +2045,7 @@ struct ControlCenterConfig {
   std::int32_t width = kDefaultWidth; // full-sidebar logical width; compact/none modes scale down from this
   bool showShortcutLabels = true;
   bool showSessionButton = true;
-  bool showAvatarBorder = true;
+  bool showAvatarBorder = false;
   CalendarTabConfig calendarTab;
   MediaTabConfig mediaTab;
   ControlCenterNavigationConfig navigation;
@@ -2209,9 +2209,12 @@ struct VisualPackConfig {
     std::optional<bool> showSidebar;
     std::optional<bool> showStatsRow;
     std::optional<bool> showActionGrid;
+    // Deprecated, no-op: settings navigation now lives in the sidebar. Retained so existing visual
+    // packs keep loading and validation stays stable; remove in v2.0.
     std::optional<bool> showBottomNav;
     std::optional<std::int32_t> sidebarWidth;
     std::optional<std::int32_t> hazeParticles;
+    // Deprecated, no-op: see showBottomNav.
     std::optional<std::vector<std::string>> bottomNavOrder;
     std::optional<std::vector<std::string>> sidebarOrder;
 

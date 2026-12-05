@@ -21,7 +21,7 @@
 namespace settings {
   namespace {
 
-    constexpr std::array<SettingsSectionDescriptor, 31> kSettingsSections{{
+    constexpr std::array<SettingsSectionDescriptor, 32> kSettingsSections{{
         {SettingsSection::Home, "home", "home", true, true},
         {SettingsSection::Effects, "effects", "sparkles", true, true},
         {SettingsSection::Appearance, "appearance", "adjustments-horizontal"},
@@ -31,6 +31,7 @@ namespace settings {
         {SettingsSection::Audio, "audio", "volume-2"},
         {SettingsSection::Wallpaper, "wallpaper", "paint"},
         {SettingsSection::Templates, "templates", "color-swatch"},
+        {SettingsSection::Presets, "presets", "bookmarks", true, true},
         {SettingsSection::Desktop, "desktop", "layout-board"},
         {SettingsSection::LockScreen, "lock-screen", "lock"},
         {SettingsSection::Dock, "dock", "layout-bottombar-inactive"},

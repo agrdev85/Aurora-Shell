@@ -127,7 +127,7 @@ namespace aurora::config {
       // Host wins: the file's own body overlays the includes it pulled in.
       toml::table body = parsed;
       body.erase("include");
-      if (path.filename() == kAuroraPresetFilename) {
+      if (path.filename() == kAuroraPresetFilename || path.filename() == "preset.toml") {
         body.erase("aurora_preset");
       }
       ConfigService::deepMerge(base, body);

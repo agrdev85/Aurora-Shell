@@ -27,6 +27,7 @@ result-*
 PLAN.md
 LOG.md
 AGENT.md
+docs_archivo/
 
 # Docs formatter dependencies
 node_modules/

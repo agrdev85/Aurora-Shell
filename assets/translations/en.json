@@ -384,7 +384,8 @@
         "network": "Red y Bluetooth",
         "niri": "Configuración de Niri",
         "panels-dock": "Paneles y Dock",
-        "widgets": "Widgets"
+        "widgets": "Widgets",
+        "presets": "Presets"
       },
       "desktop-usage": "Desktop usage",
       "footer": "AuroraShell: an independent Wayland desktop for Niri",
@@ -1653,6 +1654,82 @@
       "subtitle": "Your desktop, your style, no limits",
       "welcome": "Welcome to Aurora!"
     },
+    "presets": {
+      "actions": {
+        "apply": "Apply",
+        "delete-effects": "Delete",
+        "export": "Export bundle",
+        "import": "Import bundle",
+        "import-file": "Import preset",
+        "manage": "Manage",
+        "preview": "Preview",
+        "rename-effects": "Rename",
+        "reset-effects": "Reset effects",
+        "save": "Save current",
+        "save-effects": "Save effects preset"
+      },
+      "backups": {
+        "create": "Back up now",
+        "created": "Backup created",
+        "description": "Create a manual snapshot of your configuration files and restore it later.",
+        "empty": "No backups yet.",
+        "error": "Backup failed",
+        "restore": "Restore backup",
+        "summary": "{count} files in {path}"
+      },
+      "bars": {
+        "description": "Bars included in the active configuration.",
+        "disabled": "disabled",
+        "empty": "No bars configured.",
+        "enabled": "enabled",
+        "entry": "{position} · {state}"
+      },
+      "description": "Save, apply, and share complete shell configurations.",
+      "effects": {
+        "active": "Active",
+        "builtin": "Built-in",
+        "custom": "Custom",
+        "description": "Effect presets control glow, glass, borders, and motion.",
+        "empty": "No effect presets found."
+      },
+      "hero": {
+        "none": "No preset applied",
+        "subtitle": "Bundles group theme, bar, effects, and shell settings into one file."
+      },
+      "library": {
+        "applied": "Preset applied",
+        "empty": "No presets yet. Save your current configuration to create one.",
+        "error": "Preset operation failed",
+        "exported": "Bundle exported",
+        "fallback-description": "Complete shell preset",
+        "imported": "Preset imported",
+        "preview-body": "Version {version} · schema {schema}\nSections: {sections}",
+        "preview-title": "Preset: {name}",
+        "sections": "Sections: {sections}"
+      },
+      "save-dialog": {
+        "action": "Save",
+        "description": "Save the current configuration as a reusable bundle in your preset library.",
+        "done": "Preset saved",
+        "invalid": "Could not save the preset with that name.",
+        "placeholder": "Preset name",
+        "title": "Save preset"
+      },
+      "tabs": {
+        "backups": "Backups",
+        "bars": "Bars",
+        "effects": "Effects",
+        "library": "Library",
+        "themes": "Themes"
+      },
+      "themes": {
+        "active": "Active theme: {name}",
+        "description": "Import or export a standalone theme.toml with palette and effect overrides.",
+        "export": "Export theme.toml",
+        "import": "Import theme.toml",
+        "unknown": "Unknown"
+      }
+    },
     "idle": {
       "behavior": {
         "add": "Add Behavior",
@@ -1729,6 +1806,7 @@
         "kinds": "Kinds",
         "launcher": "Launcher",
         "layout": "Layout",
+        "library": "Library",
         "lifecycle": "Lifecycle",
         "location": "Location",
         "lock-screen": "Lock Screen",
@@ -1745,6 +1823,8 @@
         "osd": "OSD",
         "overview": "Overview",
         "palette-studio": "Palette Studio",
+        "panels": "Panels",
+        "personal": "Personal",
         "pinned-apps": "Pinned Apps",
         "polkit": "Polkit",
         "power": "Power",
@@ -1799,6 +1879,7 @@
         "osd": "OSD",
         "panels": "Panels",
         "plugins": "Plugins",
+        "presets": "Presets",
         "popups": "Popups",
         "power": "Power",
         "screenshot": "Screenshot",
@@ -1864,6 +1945,12 @@
           "compact": "Compact",
           "full": "Full",
           "none": "None"
+        },
+        "nav-position": {
+          "left": "Left",
+          "right": "Right",
+          "top": "Top (below Home)",
+          "bottom": "Bottom"
         }
       },
       "dock-launcher-position": {
@@ -3530,6 +3617,39 @@
         "wallpaper-show-names": {
           "description": "Caption each thumbnail with its file name in the wallpaper picker.",
           "label": "Show File Names"
+        },
+        "control-center-nav-position": {
+          "label": "Navigation position",
+          "description": "Place Control Center navigation on the left, right, top, or bottom."
+        },
+        "control-center-navigation-mode": {
+          "label": "Navigation mode",
+          "description": "Show navigation as full, compact, or hidden."
+        },
+        "control-center-navigation-show-labels": {
+          "label": "Show labels",
+          "description": "Show or hide text labels in navigation items."
+        },
+        "control-center-navigation-items": {
+          "label": "Navigation items",
+          "description": "Reorder, show/hide, and customize icon/label for each item. Empty uses default tabs."
+        },
+        "control-center-theme-export": {
+          "label": "Export theme.toml",
+          "description": "Exports [theme], [visual_pack.effect_overrides], and [control_center.navigation] to a TOML file.",
+          "action": "Export",
+          "title": "Export theme.toml",
+          "error-read": "Error reading theme.toml",
+          "error": "Error exporting theme.toml",
+          "success": "theme.toml exported"
+        },
+        "control-center-theme-import": {
+          "label": "Import theme.toml",
+          "description": "Imports theme.toml with backup and clears covered keys in settings.toml so it persists after restart.",
+          "action": "Import",
+          "title": "Import theme.toml",
+          "error": "Error importing theme.toml",
+          "success": "theme.toml imported (persistent after restart)"
         }
       },
       "power": {

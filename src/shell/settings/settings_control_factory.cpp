@@ -317,9 +317,11 @@ namespace settings {
     tagTabFocusKey(*control, joinSettingPath(entry.path));
     actions->addChild(std::move(control));
 
+    const bool wrapControl = selectSetting != nullptr && selectSetting->segmented;
     auto row = ui::row(
         {.align = FlexAlign::Center,
          .justify = FlexJustify::SpaceBetween,
+         .wrap = wrapControl,
          .gap = Style::spaceXs * scale,
          .paddingV = 2.0F * scale,
          .paddingH = 0.0F,
@@ -380,7 +382,9 @@ namespace settings {
       return ui::segmented({
           .options = std::move(segmentedOptions),
           .selectedIndex = optionIndex(setting.options, setting.selectedValue),
+          .fontSize = Style::fontSizeCaption,
           .scale = scale,
+          .compact = setting.compact,
           .onChange = [setOverride = ctx.setOverride, setOverrides = ctx.setOverrides,
                        clearOverride = ctx.clearOverride, requestRebuild = ctx.requestRebuild, path, options, valueType,
                        groupedCommit](std::size_t index) {

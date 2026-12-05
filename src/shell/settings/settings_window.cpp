@@ -695,13 +695,14 @@ void SettingsWindow::destroyWindow() {
   m_idleLiveStatusLabel = nullptr;
   m_mainContainer = nullptr;
   m_headerRow = nullptr;
-  m_filterRow = nullptr;
   m_contentContainer = nullptr;
   m_pageTitleRow = nullptr;
   m_groupJumpRow = nullptr;
   m_contentScrollView = nullptr;
   m_sidebarScrollView = nullptr;
   m_sidebarNav = nullptr;
+  m_sidebarLogo = nullptr;
+  m_settingsSearchInput = nullptr;
   m_actionsMenuButton = nullptr;
   m_selectSection = nullptr;
   if (m_actionsMenuPopup != nullptr) {
@@ -735,7 +736,6 @@ void SettingsWindow::destroyWindow() {
   m_rebuildRequested = false;
   m_contentRebuildRequested = false;
   m_settingsRegistryRefreshRequested = false;
-  m_filterRowRefreshRequested = false;
   m_focusSearchOnRebuild = false;
   m_scrollToPendingContentTarget = false;
   m_pendingContentScrollTarget = nullptr;
@@ -853,7 +853,6 @@ void SettingsWindow::prepareFrame(bool needsUpdate, bool needsLayout) {
     m_rebuildRequested = false;
     m_contentRebuildRequested = false;
     m_settingsRegistryRefreshRequested = false;
-    m_filterRowRefreshRequested = false;
   } else if ((m_contentRebuildRequested || sizeChanged || needsLayout) && m_sceneRoot != nullptr) {
     phaseProfileWatch.reset();
     UiPhaseScope layoutPhase(UiPhase::Layout);
@@ -874,10 +873,6 @@ void SettingsWindow::prepareFrame(bool needsUpdate, bool needsLayout) {
         const Config& cfg = m_config != nullptr ? m_config->config() : fallbackCfg;
         refreshSettingsRegistry(cfg);
         m_settingsRegistryRefreshRequested = false;
-      }
-      if (m_filterRowRefreshRequested) {
-        rebuildFilterRow(uiScale());
-        m_filterRowRefreshRequested = false;
       }
       rebuildSettingsContent();
       m_deferFocusScrollToLayout = true;
@@ -925,9 +920,8 @@ void SettingsWindow::requestSceneRebuild() {
   scheduleDeferredRebuild();
 }
 
-void SettingsWindow::requestContentRebuild(bool refreshRegistry, bool refreshFilterRow, bool rebuildEditorSheet) {
+void SettingsWindow::requestContentRebuild(bool refreshRegistry, bool rebuildEditorSheet) {
   m_deferredRefreshRegistry = m_deferredRefreshRegistry || refreshRegistry;
-  m_deferredRefreshFilterRow = m_deferredRefreshFilterRow || refreshFilterRow;
   m_deferredRebuildEditorSheet = m_deferredRebuildEditorSheet || rebuildEditorSheet;
   scheduleDeferredRebuild();
 }
@@ -941,11 +935,9 @@ void SettingsWindow::scheduleDeferredRebuild() {
     m_deferredRebuildQueued = false;
     const bool sceneRebuild = m_deferredSceneRebuild;
     const bool refreshRegistry = m_deferredRefreshRegistry;
-    const bool refreshFilterRow = m_deferredRefreshFilterRow;
     const bool rebuildEditorSheet = m_deferredRebuildEditorSheet;
     m_deferredSceneRebuild = false;
     m_deferredRefreshRegistry = false;
-    m_deferredRefreshFilterRow = false;
     m_deferredRebuildEditorSheet = false;
     if (m_surface == nullptr) {
       return;
@@ -955,18 +947,13 @@ void SettingsWindow::scheduleDeferredRebuild() {
       m_rebuildRequested = true;
       m_contentRebuildRequested = false;
       m_settingsRegistryRefreshRequested = false;
-      m_filterRowRefreshRequested = false;
     } else {
       if (refreshRegistry) {
         m_settingsRegistryRefreshRequested = true;
       }
-      if (refreshFilterRow) {
-        m_filterRowRefreshRequested = true;
-      }
       if (m_sceneRoot == nullptr || m_contentContainer == nullptr) {
         m_rebuildRequested = true;
         m_settingsRegistryRefreshRequested = false;
-        m_filterRowRefreshRequested = false;
       } else if (!m_rebuildRequested) {
         m_contentRebuildRequested = true;
       }
@@ -1010,9 +997,7 @@ void SettingsWindow::refreshPluginListIfNeeded() {
       m_pluginList = std::move(plugins);
       m_pluginListDirty = false;
       if (isOpen() && m_selectedSection == "plugins") {
-        requestContentRebuild(
-            /*refreshRegistry=*/false, /*refreshFilterRow=*/false, /*rebuildEditorSheet=*/m_pluginStoreSheetOpen
-        );
+        requestContentRebuild(/*refreshRegistry=*/false, /*rebuildEditorSheet=*/m_pluginStoreSheetOpen);
       }
     });
   }).detach();
@@ -1400,9 +1385,7 @@ void SettingsWindow::onPluginsChanged() {
   if (isOpen() && m_selectedSection == "plugins") {
     // The plugin store's body shows install progress, so it needs the rebuild; any other
     // editor sheet would just lose its focus for an unrelated plugin event.
-    requestContentRebuild(
-        /*refreshRegistry=*/false, /*refreshFilterRow=*/false, /*rebuildEditorSheet=*/m_pluginStoreSheetOpen
-    );
+    requestContentRebuild(/*refreshRegistry=*/false, /*rebuildEditorSheet=*/m_pluginStoreSheetOpen);
   }
 }
 

@@ -8,6 +8,7 @@
 #include "config/preset_migrations.h"
 #include "config/schema/diagnostics.h"
 #include "security/preset_signing.h"
+#include "util/file_utils.h"
 
 #include <algorithm>
 #include <array>
@@ -15,6 +16,7 @@
 #include <cstdlib>
 #include <format>
 #include <fstream>
+#include <set>
 #include <sstream>
 #include <system_error>
 
@@ -90,6 +92,66 @@ namespace aurora::config {
       std::ostringstream oss;
       oss << body;
       return oss.str();
+    }
+
+    void collectPresetLeafPaths(
+        const toml::table& table, std::vector<std::string>& prefix,
+        std::vector<std::vector<std::string>>& paths
+    ) {
+      for (const auto& [key, node] : table) {
+        const std::string name(key.str());
+        if (prefix.empty() && (name == "aurora_preset" || name == "include")) {
+          continue;
+        }
+        prefix.push_back(name);
+        if (const auto* child = node.as_table()) {
+          if (!child->empty()) {
+            collectPresetLeafPaths(*child, prefix, paths);
+          }
+        } else {
+          paths.push_back(prefix);
+        }
+        prefix.pop_back();
+      }
+    }
+
+    void collectPresetPaths(
+        const std::filesystem::path& file, std::set<std::filesystem::path>& visited,
+        std::vector<std::vector<std::string>>& paths, int depth
+    ) {
+      if (depth > 8) {
+        return;
+      }
+      std::error_code ec;
+      const auto canonical = std::filesystem::weakly_canonical(file, ec);
+      if (ec || !std::filesystem::is_regular_file(canonical, ec)) {
+        return;
+      }
+      if (!visited.insert(canonical).second) {
+        return;
+      }
+      std::string error;
+      auto table = parsePresetFile(canonical, error);
+      if (!error.empty()) {
+        return;
+      }
+      if (const auto* inc = table["include"].as_table()) {
+        if (const auto* files = (*inc)["files"].as_array()) {
+          for (const auto& node : *files) {
+            const auto entry = node.value<std::string>();
+            if (!entry.has_value() || entry->empty()) {
+              continue;
+            }
+            collectPresetPaths(
+                FileUtils::resolvePath(*entry, canonical.parent_path().string()), visited, paths, depth + 1
+            );
+          }
+        }
+      }
+      table.erase("aurora_preset");
+      table.erase("include");
+      std::vector<std::string> prefix;
+      collectPresetLeafPaths(table, prefix, paths);
     }
 
     std::string validateMetadata(const toml::table& table) {
@@ -360,6 +422,10 @@ namespace aurora::config {
         presetName.find("..") != std::string_view::npos) {
       return {.ok = false, .message = "invalid preset name"};
     }
+    const auto libraryBundle = libraryDir(configDir) / std::string(presetName);
+    if (std::filesystem::is_directory(libraryBundle)) {
+      return importBundle(configDir, libraryBundle);
+    }
     const auto librarySource = libraryDir(configDir) / (std::string(presetName) + ".toml");
     if (std::filesystem::is_regular_file(librarySource)) {
       return importPreset(configDir, librarySource);
@@ -369,6 +435,262 @@ namespace aurora::config {
       return {.ok = false, .message = std::format("preset not found: {}", std::string(presetName))};
     }
     return importPreset(configDir, source);
+  }
+
+  PresetOpResult PresetManager::exportBundle(
+      const std::filesystem::path& configDir, const std::filesystem::path& statePath,
+      const std::filesystem::path& outputDir, const std::vector<std::string>& sections,
+      CredentialExportMode credentials, bool sign
+  ) {
+    std::string error;
+    std::string content = ConfigService::buildMergedUserConfigFromSources(
+        configDir.string(), statePath.string(), &error, credentials
+    );
+    if (!error.empty()) {
+      return {.ok = false, .message = error};
+    }
+    toml::table body;
+    try {
+      body = toml::parse(content);
+    } catch (const toml::parse_error& e) {
+      return {.ok = false, .message = std::string(e.description())};
+    }
+    body.erase("aurora_preset");
+    body.erase("include");
+
+    if (!sections.empty()) {
+      for (auto it = body.begin(); it != body.end();) {
+        if (!std::ranges::any_of(sections, [&](const std::string& s) { return s == it->first.str(); })) {
+          it = body.erase(it);
+        } else {
+          ++it;
+        }
+      }
+    }
+
+    std::error_code ec;
+    std::filesystem::create_directories(outputDir, ec);
+    if (ec) {
+      return {.ok = false, .message = "failed to create bundle output directory"};
+    }
+
+    toml::table presetTable;
+    PresetMetadata meta;
+    meta.id = outputDir.filename().string();
+    meta.name = outputDir.filename().string();
+    meta.version = "1.0.0";
+    meta.schemaVersion = currentPresetSchemaVersion();
+
+    toml::table includeTable;
+    toml::array filesArray;
+
+    for (auto&& [k, v] : body) {
+      const std::string tableName = std::string(k.str());
+      const std::string filename = tableName + ".toml";
+      toml::table singleTable;
+      singleTable.insert_or_assign(k, v);
+      std::ostringstream oss;
+      oss << singleTable;
+      const std::filesystem::path filePath = outputDir / filename;
+      if (!writeTextFileAtomic(filePath, oss.str())) {
+        return {.ok = false, .message = "failed to write bundle file: " + filename};
+      }
+      filesArray.push_back(filename);
+    }
+
+    includeTable.insert_or_assign("files", filesArray);
+    presetTable.insert_or_assign("include", includeTable);
+
+    std::string aggregateBody = canonicalBody(presetTable);
+    meta.sha256 = sha256Hex(aggregateBody);
+    auto m = metadataTable(meta);
+    m.insert_or_assign("schema_version", static_cast<std::int64_t>(meta.schemaVersion));
+    m.insert_or_assign("sha256", meta.sha256);
+
+    if (sign) {
+      std::string signError;
+      const auto key = aurora::security::loadOrCreatePresetSigningKey(configDir, signError);
+      if (!signError.empty()) {
+        return {.ok = false, .message = signError};
+      }
+      meta.signatureAlg = "ed25519";
+      meta.signer = key.publicHex;
+      meta.signature = aurora::security::signPresetPayload(key, signingPayload(meta, aggregateBody), signError);
+      if (!signError.empty()) {
+        return {.ok = false, .message = signError};
+      }
+      m.insert_or_assign("signature_alg", meta.signatureAlg);
+      m.insert_or_assign("signer", meta.signer);
+      m.insert_or_assign("signature", meta.signature);
+    }
+
+    presetTable.insert_or_assign("aurora_preset", m);
+    std::ostringstream manifestOss;
+    manifestOss << presetTable;
+    const auto manifestPath = outputDir / "preset.toml";
+    if (!writeTextFileAtomic(manifestPath, manifestOss.str())) {
+      return {.ok = false, .message = "failed to write preset.toml manifest"};
+    }
+
+    return {.ok = true, .message = outputDir.string()};
+  }
+
+  PresetOpResult PresetManager::importBundle(
+      const std::filesystem::path& configDir, const std::filesystem::path& bundleDir
+  ) {
+    std::error_code ec;
+    const auto canonicalDir = std::filesystem::weakly_canonical(bundleDir, ec);
+    if (ec || !std::filesystem::is_directory(canonicalDir, ec)) {
+      return {.ok = false, .message = "bundle directory not found or invalid"};
+    }
+    const auto manifestPath = canonicalDir / "preset.toml";
+    if (!std::filesystem::is_regular_file(manifestPath, ec)) {
+      return {.ok = false, .message = "preset.toml not found in bundle directory"};
+    }
+
+    std::string error;
+    auto table = parsePresetFile(manifestPath, error);
+    if (!error.empty()) {
+      return {.ok = false, .message = error};
+    }
+    if (auto metaError = validateMetadata(table); !metaError.empty()) {
+      return {.ok = false, .message = metaError};
+    }
+    const auto meta = readMetadata(table);
+    const auto originalBody = canonicalBody(table);
+    if (!meta.sha256.empty()) {
+      const auto actual = sha256Hex(originalBody);
+      if (actual != meta.sha256) {
+        return {.ok = false, .message = "bundle manifest checksum mismatch"};
+      }
+    }
+    std::vector<std::string> warnings;
+    if (!verifyPresetTrust(configDir, meta, originalBody, error, warnings)) {
+      return {.ok = false, .message = error};
+    }
+
+    const auto* inc = table["include"].as_table();
+    if (inc == nullptr) {
+      return {.ok = false, .message = "bundle missing [include] table in preset.toml"};
+    }
+    const auto* arr = (*inc)["files"].as_array();
+    if (arr == nullptr || arr->empty()) {
+      return {.ok = false, .message = "bundle [include].files array is missing or empty"};
+    }
+    if (arr->size() > 30) {
+      return {.ok = false, .message = "bundle contains too many included files"};
+    }
+
+    for (const auto& node : *arr) {
+      auto s = node.value<std::string>();
+      if (!s.has_value() || s->empty()) {
+        return {.ok = false, .message = "invalid include entry in bundle"};
+      }
+      std::filesystem::path target = FileUtils::resolvePath(*s, canonicalDir.string());
+      auto canonicalTarget = std::filesystem::weakly_canonical(target, ec);
+      if (ec) {
+        return {.ok = false, .message = "invalid include file path: " + *s};
+      }
+      auto rel = std::filesystem::relative(canonicalTarget, canonicalDir, ec);
+      if (ec || rel.empty() || rel.string().starts_with("..")) {
+        return {.ok = false, .message = "bundle include file escapes bundle directory: " + *s};
+      }
+      if (!std::filesystem::is_regular_file(canonicalTarget, ec)) {
+        return {.ok = false, .message = "bundle include file not found: " + *s};
+      }
+      if (std::filesystem::file_size(canonicalTarget, ec) > 512 * 1024) {
+        return {.ok = false, .message = "bundle include file too large: " + *s};
+      }
+
+      auto fileTable = parsePresetFile(canonicalTarget, error);
+      if (!error.empty()) {
+        return {.ok = false, .message = error};
+      }
+      schema::Diagnostics diag;
+      const auto diagnostics = validateMergedConfig(fileTable, ConfigOriginIndex{});
+      for (const auto& entry : diagnostics.entries) {
+        if (entry.severity == aurora::config::schema::Diagnostics::Severity::Error) {
+          return {.ok = false, .message = entry.describe()};
+        }
+      }
+    }
+
+    const auto libDir = libraryDir(configDir);
+    const std::string bundleName = canonicalDir.filename().string();
+    const auto targetBundleDir = libDir / bundleName;
+
+    if (canonicalDir != targetBundleDir) {
+      std::filesystem::create_directories(targetBundleDir, ec);
+      for (const auto& entry : std::filesystem::directory_iterator(canonicalDir, ec)) {
+        if (ec || !entry.is_regular_file()) continue;
+        const auto dest = targetBundleDir / entry.path().filename();
+        std::filesystem::copy_file(entry.path(), dest, std::filesystem::copy_options::overwrite_existing, ec);
+      }
+    }
+
+    toml::table presetInclude;
+    toml::array includeFiles;
+    includeFiles.push_back("presets/" + bundleName + "/preset.toml");
+    presetInclude.insert_or_assign("files", includeFiles);
+
+    toml::table presetRoot;
+    presetRoot.insert_or_assign("include", presetInclude);
+
+    std::ostringstream oss;
+    oss << presetRoot;
+
+    const auto targetPreset = presetPath(configDir);
+    const auto backup = targetPreset.string() + ".bak";
+    if (std::filesystem::exists(targetPreset, ec)) {
+      std::filesystem::copy_file(targetPreset, backup, std::filesystem::copy_options::overwrite_existing, ec);
+    }
+    std::filesystem::create_directories(configDir, ec);
+    if (!writeTextFileAtomic(targetPreset, oss.str())) {
+      std::error_code rec;
+      if (std::filesystem::exists(backup, rec)) {
+        std::filesystem::copy_file(backup, targetPreset, std::filesystem::copy_options::overwrite_existing, rec);
+      }
+      return {.ok = false, .message = "failed to write active preset include"};
+    }
+    std::filesystem::remove(backup, ec);
+
+    return {.ok = true, .message = targetPreset.string(), .warnings = std::move(warnings)};
+  }
+
+  std::vector<PresetEntry> PresetManager::listBundles(const std::filesystem::path& configDir) {
+    std::vector<PresetEntry> entries = listLibraryPresets(configDir);
+    std::error_code ec;
+    const auto dir = libraryDir(configDir);
+    if (!std::filesystem::is_directory(dir, ec)) return entries;
+    for (const auto& it : std::filesystem::directory_iterator(dir, ec)) {
+      if (ec || !it.is_directory(ec)) continue;
+      const auto manifest = it.path() / "preset.toml";
+      if (!std::filesystem::is_regular_file(manifest, ec)) continue;
+      std::string error;
+      auto table = parsePresetFile(manifest, error);
+      PresetEntry entry;
+      entry.name = it.path().filename().string();
+      entry.path = manifest;
+      if (error.empty()) entry.metadata = readMetadata(table);
+      if (entry.metadata.name.empty()) entry.metadata.name = entry.name;
+      if (!std::ranges::any_of(entries, [&](const auto& e) { return e.name == entry.name; })) {
+        entries.push_back(std::move(entry));
+      }
+    }
+    std::sort(entries.begin(), entries.end(), [](const auto& a, const auto& b) { return a.name < b.name; });
+    return entries;
+  }
+
+  PresetOpResult PresetManager::saveBundleFromCurrent(
+      const std::filesystem::path& configDir, const std::filesystem::path& statePath,
+      std::string_view name, const std::vector<std::string>& sections
+  ) {
+    if (name.empty() || name.find('/') != std::string_view::npos || name.find('\\') != std::string_view::npos ||
+        name.find("..") != std::string_view::npos) {
+      return {.ok = false, .message = "invalid bundle name"};
+    }
+    const auto outputDir = libraryDir(configDir) / std::string(name);
+    return exportBundle(configDir, statePath, outputDir, sections, CredentialExportMode::Omit, false);
   }
 
   std::filesystem::path PresetManager::libraryDir(const std::filesystem::path& configDir) {
@@ -592,6 +914,22 @@ namespace aurora::config {
       return {.ok = false, .message = error};
     }
     return {.ok = true, .message = "trusted key removed"};
+  }
+
+  std::vector<std::vector<std::string>> PresetManager::overridePaths(
+      const std::filesystem::path& presetFileOrBundle
+  ) {
+    std::error_code ec;
+    auto target = presetFileOrBundle;
+    if (std::filesystem::is_directory(target, ec)) {
+      target /= "preset.toml";
+    }
+    std::vector<std::vector<std::string>> paths;
+    std::set<std::filesystem::path> visited;
+    collectPresetPaths(target, visited, paths, 0);
+    std::ranges::sort(paths);
+    paths.erase(std::unique(paths.begin(), paths.end()), paths.end());
+    return paths;
   }
 
   PresetOpResult PresetManager::previewPreset(

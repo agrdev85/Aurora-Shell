@@ -28,6 +28,8 @@
 #include "shell/settings/effects_presets.h"
 #include "shell/settings/settings_content_home.h"
 #include "shell/settings/settings_content_plugins.h"
+#include "shell/settings/settings_content_presets.h"
+#include "shell/settings/settings_navigation.h"
 #include "shell/settings/settings_sidebar.h"
 #include "shell/settings/settings_window.h"
 #include "shell/tooltip/tooltip_manager.h"
@@ -59,6 +61,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
 #include <format>
 #include <functional>
 #include <memory>
@@ -81,16 +84,6 @@ namespace {
     return i18n::tr(std::format("settings.widgets.actions.commands.{}.{}", command, field));
   }
 
-  std::unique_ptr<Label>
-  makeLabel(std::string_view text, float fontSize, const ColorSpec& color, FontWeight fontWeight = FontWeight::Normal) {
-    return ui::label({
-        .text = std::string(text),
-        .fontSize = fontSize,
-        .fontWeight = fontWeight,
-        .color = color,
-    });
-  }
-
   std::unique_ptr<Flex> centeredRow(std::unique_ptr<Flex> child) {
     child->setFlexGrow(1.0F);
     return ui::row(
@@ -100,31 +93,6 @@ namespace {
         },
         std::move(child)
     );
-  }
-
-  std::vector<settings::SettingsSection> sectionKeys(
-      const std::vector<settings::SettingEntry>& entries, const Config& cfg
-  ) {
-    std::vector<settings::SettingsSection> sections;
-    for (const auto& descriptor : settings::settingsSectionDescriptors()) {
-      if (!descriptor.sidebar) {
-        continue;
-      }
-      const std::string_view id = settings::settingsSectionId(descriptor.section);
-      if (std::ranges::contains(cfg.shell.hiddenSettingsSections, id)) {
-        continue;
-      }
-      const bool present = descriptor.alwaysShow
-          || std::ranges::find_if(
-                 entries, [section = descriptor.section](const settings::SettingEntry& entry) {
-                   return entry.section == section;
-                 }
-             ) != entries.end();
-      if (present) {
-        sections.push_back(descriptor.section);
-      }
-    }
-    return sections;
   }
 
   bool containsPath(const std::vector<std::vector<std::string>>& paths, const std::vector<std::string>& path) {
@@ -991,20 +959,49 @@ void SettingsWindow::setShowAdvanced(bool value) {
     return;
   }
   m_showAdvanced = value;
+  m_pendingResetPageScope.clear();
+  m_pendingResetSettingPaths.clear();
+  requestSceneRebuild();
+}
+
+void SettingsWindow::setShowOverriddenOnly(bool value) {
+  m_showOverriddenOnly = value;
+  m_pendingResetPageScope.clear();
+  m_pendingResetSettingPaths.clear();
+  requestSceneRebuild();
+}
+
+void SettingsWindow::setForceEnTranslation(bool value) {
+  m_forceEnTranslation = value;
+  if (value) {
+    i18n::Service::instance().setLanguage("en");
+  } else if (m_config != nullptr) {
+    i18n::Service::instance().setLanguage(m_config->config().shell.lang);
+  }
+  requestSceneRebuild();
+}
+
+void SettingsWindow::onSearchChanged(const std::string& value) {
+  const bool wasSearchActive = !m_searchQuery.empty();
+  m_searchQuery = value;
+  const bool searchActiveChanged = wasSearchActive != !m_searchQuery.empty();
   const bool hadPendingReset = !m_pendingResetPageScope.empty() || !m_pendingResetSettingPaths.empty();
   m_pendingResetPageScope.clear();
   m_pendingResetSettingPaths.clear();
-  if (hadPendingReset) {
+
+  if (hadPendingReset || searchActiveChanged) {
+    m_searchDebounceTimer.stop();
+    m_focusSearchOnRebuild = true;
     requestSceneRebuild();
   } else {
-    requestContentRebuild();
+    m_searchDebounceTimer.start(kSearchDebounceInterval, [this] { requestContentRebuild(); });
   }
 }
 
 settings::SettingsContentContext SettingsWindow::makeContentContext(
     const Config& cfg, const BarConfig* selectedBar, const BarMonitorOverride* selectedMonitorOverride
 ) {
-  const auto requestRebuild = [this] { requestContentRebuild(/*refreshRegistry=*/true, /*refreshFilterRow=*/true); };
+  const auto requestRebuild = [this] { requestContentRebuild(/*refreshRegistry=*/true); };
   const auto requestContent = [this] { requestContentRebuild(); };
   const auto setOverride = [this](std::vector<std::string> path, ConfigOverrideValue value) {
     setSettingOverride(std::move(path), std::move(value));
@@ -1206,12 +1203,59 @@ void SettingsWindow::rebuildSettingsContent() {
            .systemMonitor = m_systemMonitor,
           .network = m_networkService,
           .selectSection = selectSection,
-          .showAdvanced = m_showAdvanced,
-          .setShowAdvanced = [this](bool value) { setShowAdvanced(value); },
-          .requestContentRebuild = [this] { requestContentRebuild(); },
       }
   );
   logSettingsProfile("rebuildContent home", phaseProfileWatch);
+  phaseProfileWatch.reset();
+
+  settings::addSettingsPresets(
+      *m_contentContainer,
+      settings::SettingsPresetsContext{
+          .scale = scale,
+          .selectedSection = m_selectedSection,
+          .searchQuery = m_searchQuery,
+          .pageTitleRow = m_pageTitleRow,
+          .groupJumpRow = m_groupJumpRow,
+          .config = &cfg,
+          .configService = m_config,
+          .configDir = m_config != nullptr ? std::filesystem::path(m_config->configDirPath())
+                                           : std::filesystem::path{},
+          .stateDir = m_config != nullptr
+              ? std::filesystem::path(m_config->settingsTomlPath()).parent_path()
+              : std::filesystem::path{},
+          .activeTab = m_presetsTab,
+          .selectTab =
+              [this](std::size_t index) {
+                m_presetsTab = index;
+                m_contentScrollState.offset = 0.0F;
+                requestContentRebuild();
+              },
+          .requestRebuild = [this] { requestContentRebuild(/*refreshRegistry=*/true); },
+          .reloadConfig =
+              [this] {
+                if (m_config != nullptr) {
+                  m_config->forceReload();
+                }
+                requestSceneRebuild();
+                (void)process::runAsync({"aurora-shell", "msg", "config-reload"});
+              },
+          .openSavePreset = [this] { openPresetSaveDialog(); },
+          .openRestoreDialog = [this] { openRestoreConfigDialog(); },
+          .openThemeExportDialog = [this] { openThemeExportDialog(); },
+          .openThemeImportDialog = [this] { openThemeImportDialog(); },
+          .openEffectSaveDialog = [this] { openEffectPresetNameDialog(false); },
+          .openEffectRenameDialog = [this] { openEffectPresetNameDialog(true); },
+          .openEffectDeleteDialog = [this] { openEffectPresetDeleteDialog(); },
+          .resetEffects = [this] { resetEffectPresets(); },
+          .selectSection =
+              [this](std::string sectionId) {
+                if (m_selectSection) {
+                  m_selectSection(std::move(sectionId));
+                }
+              },
+      }
+  );
+  logSettingsProfile("rebuildContent presets", phaseProfileWatch);
   phaseProfileWatch.reset();
 
   settings::addSettingsBarManagement(
@@ -1233,7 +1277,7 @@ void SettingsWindow::rebuildSettingsContent() {
           .pendingDeleteMonitorOverrideMatch = m_pendingDeleteMonitorOverrideMatch,
           .renamingDockMonitorOverride = m_renamingDockMonitorOverride,
           .pendingDeleteDockMonitorOverride = m_pendingDeleteDockMonitorOverride,
-          .requestRebuild = [this] { requestContentRebuild(/*refreshRegistry=*/true, /*refreshFilterRow=*/true); },
+          .requestRebuild = [this] { requestContentRebuild(/*refreshRegistry=*/true); },
           .renameBar =
               [this](std::string oldName, std::string newName) { renameBar(std::move(oldName), std::move(newName)); },
           .deleteBar = [this](std::string name) { deleteBar(std::move(name)); },
@@ -1444,155 +1488,6 @@ std::unique_ptr<Flex> SettingsWindow::buildHeaderRow(float scale, const Config& 
   return row;
 }
 
-std::unique_ptr<Flex> SettingsWindow::buildFilterRow(
-    float scale, const std::string& resetPageScope, std::vector<std::vector<std::string>> resetPagePaths
-) {
-  const auto requestRebuild = [this] { requestSceneRebuild(); };
-  const auto clearOverrides = [this](std::vector<std::vector<std::string>> paths) {
-    clearSettingOverrides(std::move(paths));
-  };
-
-  auto filters = ui::row({
-      .align = FlexAlign::Center,
-      .justify = FlexJustify::Start,
-      .gap = Style::spaceMd * scale,
-  });
-
-  Input* searchInputPtr = nullptr;
-  filters->addChild(
-      ui::input({
-          .out = &searchInputPtr,
-          .value = m_searchQuery,
-          .placeholder = i18n::tr("settings.window.search-placeholder"),
-          .fontSize = Style::fontSizeBody * scale,
-          .controlHeight = Style::controlHeight * scale,
-          .horizontalPadding = Style::spaceSm * scale,
-          .clearButtonEnabled = true,
-          .width = 320.0F * scale,
-          .height = Style::controlHeight * scale,
-          .onChange = [this](const std::string& value) {
-            const bool wasSearchActive = !m_searchQuery.empty();
-            m_searchQuery = value;
-            const bool searchActiveChanged = wasSearchActive != !m_searchQuery.empty();
-            const bool hadPendingReset = !m_pendingResetPageScope.empty() || !m_pendingResetSettingPaths.empty();
-            m_pendingResetPageScope.clear();
-            m_pendingResetSettingPaths.clear();
-
-            if (hadPendingReset || searchActiveChanged) {
-              // Toggling between empty/non-empty changes surrounding chrome and recreates the
-              // search input, so rebuild immediately and restore focus.
-              m_searchDebounceTimer.stop();
-              m_focusSearchOnRebuild = true;
-              requestSceneRebuild();
-            } else {
-              // Typing/deleting within an active query only re-filters the content list. Coalesce
-              // bursts (held backspace, fast typing) so each key repeat doesn't walk the registry.
-              m_searchDebounceTimer.start(kSearchDebounceInterval, [this] { requestContentRebuild(); });
-            }
-          },
-      })
-  );
-  m_settingsSearchInput = searchInputPtr;
-  if (searchInputPtr != nullptr && searchInputPtr->inputArea() != nullptr) {
-    searchInputPtr->inputArea()->setTabFocusKey("settings.search");
-  }
-  filters->addChild(ui::spacer());
-
-  static const bool translatorMode = SysUtils::isEnvFlagOn("AURORA_TRANSLATOR");
-  if (translatorMode) {
-    auto enLabel =
-        makeLabel("en", Style::fontSizeBody * scale, colorSpecFromRole(ColorRole::Error), FontWeight::Normal);
-    filters->addChild(std::move(enLabel));
-
-    filters->addChild(
-        ui::toggle({
-            .checked = m_forceEnTranslation,
-            .scale = scale,
-            .onChange = [this, requestRebuild](bool value) {
-              m_forceEnTranslation = value;
-              if (value) {
-                i18n::Service::instance().setLanguage("en");
-              } else if (m_config != nullptr) {
-                i18n::Service::instance().setLanguage(m_config->config().shell.lang);
-              }
-              requestRebuild();
-            },
-        })
-    );
-  }
-
-  filters->addChild(makeLabel(
-      "Modo Sencillo", Style::fontSizeBody * scale,
-      m_showAdvanced ? colorSpecFromRole(ColorRole::OnSurfaceVariant) : colorSpecFromRole(ColorRole::OnSurface),
-      FontWeight::Normal
-  ));
-  filters->addChild(
-      ui::toggle({
-          .checked = m_showAdvanced,
-          .scale = scale,
-          .onChange = [this](bool value) { setShowAdvanced(value); },
-      })
-  );
-  filters->addChild(makeLabel(
-      "Modo Avanzado", Style::fontSizeBody * scale,
-      m_showAdvanced ? colorSpecFromRole(ColorRole::Primary) : colorSpecFromRole(ColorRole::OnSurfaceVariant),
-      FontWeight::Normal
-  ));
-
-  auto overriddenLabel = makeLabel(
-      i18n::tr("settings.window.filter-overridden"), Style::fontSizeBody * scale,
-      colorSpecFromRole(ColorRole::OnSurfaceVariant), FontWeight::Normal
-  );
-  filters->addChild(std::move(overriddenLabel));
-
-  filters->addChild(
-      ui::toggle({
-          .checked = m_showOverriddenOnly,
-          .scale = scale,
-          .onChange = [this, requestRebuild](bool value) {
-            m_showOverriddenOnly = value;
-            const bool hadPendingReset = !m_pendingResetPageScope.empty() || !m_pendingResetSettingPaths.empty();
-            m_pendingResetPageScope.clear();
-            m_pendingResetSettingPaths.clear();
-            if (hadPendingReset) {
-              requestRebuild();
-            } else {
-              requestContentRebuild();
-            }
-          },
-      })
-  );
-
-  if (!resetPagePaths.empty()) {
-    const bool pendingReset = m_pendingResetPageScope == resetPageScope;
-    filters->addChild(
-        ui::button({
-            .text =
-                pendingReset ? i18n::tr("settings.window.reset-page-confirm") : i18n::tr("settings.window.reset-page"),
-            .fontSize = Style::fontSizeCaption * scale,
-            .variant = pendingReset ? ButtonVariant::Destructive : ButtonVariant::Ghost,
-            .minHeight = Style::controlHeightSm * scale,
-            .paddingV = Style::spaceXs * scale,
-            .paddingH = Style::spaceSm * scale,
-            .styleRadius = Style::radiusMd,
-            .styleRadiusScale = scale,
-            .onClick = [this, resetPageScope, resetPagePaths = std::move(resetPagePaths), clearOverrides,
-                        pendingReset] mutable {
-              if (!pendingReset) {
-                m_pendingResetSettingPaths.clear();
-                m_pendingResetPageScope = resetPageScope;
-                requestContentRebuild(/*refreshRegistry=*/false, /*refreshFilterRow=*/true);
-                return;
-              }
-              clearOverrides(std::move(resetPagePaths));
-            },
-        })
-    );
-  }
-
-  return filters;
-}
-
 std::unique_ptr<Flex> SettingsWindow::buildStatusRow(float scale) {
   const auto* legacyIssue = m_config != nullptr && !m_config->legacyConfigIssues().empty()
       ? &m_config->legacyConfigIssues().front()
@@ -1624,7 +1519,8 @@ std::unique_ptr<Flex> SettingsWindow::buildStatusRow(float scale) {
 
 std::unique_ptr<Flex> SettingsWindow::buildBody(
     float scale, const Config& cfg, const std::vector<settings::SettingsSection>& sections,
-    const std::vector<std::string>& availableBars
+    const std::vector<std::string>& availableBars, const std::string& resetPageScope,
+    std::vector<std::vector<std::string>> resetPagePaths
 ) {
   const auto requestRebuild = [this] { requestSceneRebuild(); };
   const auto createBar = [this](std::string name) { this->createBar(std::move(name)); };
@@ -1656,9 +1552,17 @@ std::unique_ptr<Flex> SettingsWindow::buildBody(
           .config = cfg,
           .sections = sections,
           .availableBars = availableBars,
+          .searchQuery = m_searchQuery,
           .scale = scale,
           .width = sidebarWidth,
           .globalSearchActive = !m_searchQuery.empty(),
+          .showAdvanced = m_showAdvanced,
+          .showOverriddenOnly = m_showOverriddenOnly,
+          .translatorMode = SysUtils::isEnvFlagOn("AURORA_TRANSLATOR"),
+          .forceEnTranslation = m_forceEnTranslation,
+          .resetPageScope = resetPageScope,
+          .resetPagePaths = resetPagePaths,
+          .resetPagePending = m_pendingResetPageScope == resetPageScope,
           .sidebarScrollState = m_sidebarScrollState,
           .contentScrollState = m_contentScrollState,
           .selectedSection = m_selectedSection,
@@ -1669,11 +1573,26 @@ std::unique_ptr<Flex> SettingsWindow::buildBody(
           .clearSearchQuery = clearSearchQuery,
           .requestRebuild = requestRebuild,
           .createBar = createBar,
+          .onSearchChange = [this](const std::string& value) { onSearchChanged(value); },
+          .setShowAdvanced = [this](bool value) { setShowAdvanced(value); },
+          .setShowOverriddenOnly = [this](bool value) { setShowOverriddenOnly(value); },
+          .setForceEnTranslation = [this](bool value) { setForceEnTranslation(value); },
+          .resetPage =
+              [this, resetPageScope, paths = resetPagePaths]() mutable {
+                if (m_pendingResetPageScope != resetPageScope) {
+                  m_pendingResetSettingPaths.clear();
+                  m_pendingResetPageScope = resetPageScope;
+                  requestSceneRebuild();
+                  return;
+                }
+                clearSettingOverrides(std::move(paths));
+              },
           .openMonitorOverrideCreate = openMonitorOverrideCreate,
           .openDockMonitorOverrideCreate = openDockMonitorOverrideCreate,
           .scrollSidebarNodeIntoView = [this](const Node* node) { scrollSidebarNodeIntoView(node); },
           .outNav = &m_sidebarNav,
           .outLogo = &m_sidebarLogo,
+          .outSearchInput = &m_settingsSearchInput,
         }
     );
     m_sidebarScrollView = dynamic_cast<ScrollView*>(sidebar.get());
@@ -2336,32 +2255,6 @@ bool SettingsWindow::tryPatchSettingsRegistryResetValues(const std::vector<std::
   return true;
 }
 
-void SettingsWindow::rebuildFilterRow(float scale) {
-  if (m_mainContainer == nullptr || m_filterRow == nullptr) {
-    return;
-  }
-
-  const auto& children = m_mainContainer->children();
-  auto it =
-      std::ranges::find_if(children, [this](const std::unique_ptr<Node>& child) { return child.get() == m_filterRow; });
-  if (it == children.end()) {
-    return;
-  }
-
-  const auto index = static_cast<std::size_t>(std::distance(children.begin(), it));
-  m_mainContainer->removeChild(m_filterRow);
-  const std::string resetPageScope = pageScopeKey(m_selectedSection, m_selectedBarName, m_selectedMonitorOverride);
-  m_filterRow = m_mainContainer->insertChildAt(
-      index, centeredRow(buildFilterRow(scale, resetPageScope, currentPageResetPaths()))
-  );
-  if (auto* filters = static_cast<Flex*>(m_filterRow)) {
-    aurora::neon::applyGlassRow(
-        *filters, scale, 0.52F, ColorRole::Secondary, 0.18F, aurora::neon::EffectSurface::Settings
-    );
-    filters->setPadding(Style::spaceXs * scale, Style::spaceSm * scale);
-  }
-}
-
 void SettingsWindow::buildScene(std::uint32_t width, std::uint32_t height) {
   uiAssertNotRendering("SettingsWindow::buildScene");
   if (m_renderContext == nullptr || m_surface == nullptr) {
@@ -2396,7 +2289,7 @@ void SettingsWindow::buildScene(std::uint32_t width, std::uint32_t height) {
   logSettingsProfile("buildScene refreshRegistry", phaseProfileWatch);
   phaseProfileWatch.reset();
 
-  const auto sections = sectionKeys(m_settingsRegistry, cfg);
+  const auto sections = settings::navigationVisibleSections(cfg, m_settingsRegistry);
   if (m_selectedSection == "bar" && selectedBar == nullptr) {
     m_selectedSection.clear();
   } else if (m_selectedSection != "bar" && !m_selectedSection.empty()) {
@@ -2427,7 +2320,6 @@ void SettingsWindow::buildScene(std::uint32_t width, std::uint32_t height) {
   m_clockLabel = nullptr;
   m_mainContainer = nullptr;
   m_headerRow = nullptr;
-  m_filterRow = nullptr;
   m_panelBackground = nullptr;
   m_contentContainer = nullptr;
   m_sceneRoot = ui::node({});
@@ -2480,13 +2372,6 @@ void SettingsWindow::buildScene(std::uint32_t width, std::uint32_t height) {
     header->setMinHeight(56.0F * scale);
     header->setMaxHeight(56.0F * scale);
   }
-  m_filterRow = main->addChild(centeredRow(buildFilterRow(scale, resetPageScope, std::move(resetPagePaths))));
-  if (auto* filters = static_cast<Flex*>(m_filterRow)) {
-    aurora::neon::applyGlassRow(
-        *filters, scale, 0.52F, ColorRole::Secondary, 0.18F, aurora::neon::EffectSurface::Settings
-    );
-    filters->setPadding(Style::spaceXs * scale, Style::spaceSm * scale);
-  }
   if (auto status = buildStatusRow(scale)) {
     main->addChild(centeredRow(std::move(status)));
   }
@@ -2494,7 +2379,9 @@ void SettingsWindow::buildScene(std::uint32_t width, std::uint32_t height) {
   phaseProfileWatch.reset();
 
   m_sidebarLogo = nullptr;
-  auto bodyRow = centeredRow(buildBody(scale, cfg, sections, availableBars));
+  auto bodyRow = centeredRow(
+      buildBody(scale, cfg, sections, availableBars, resetPageScope, std::move(resetPagePaths))
+  );
   if (m_sidebarLogo != nullptr) {
     m_sidebarLogo->setSourceFile(
         renderer, paths::assetPath("aurora-shell.svg").string(), {.targetSize = 44 * static_cast<int>(scale)}
@@ -2503,90 +2390,6 @@ void SettingsWindow::buildScene(std::uint32_t width, std::uint32_t height) {
   bodyRow->setFlexGrow(1.0F);
   main->addChild(std::move(bodyRow));
 
-  const auto* bottomPack = activeVisualPack(cfg);
-  const VisualPackConfig::LayoutSettings defaultBottomLayout;
-  const auto& bottomLayout = bottomPack != nullptr ? bottomPack->layout.settings : defaultBottomLayout;
-  const bool showBottomNav = bottomLayout.showBottomNav.value_or(true);
-
-  struct BottomNavItem {
-    std::string id;
-    std::string label;
-    std::string glyph;
-  };
-  std::vector<BottomNavItem> bottomItems{
-      {"appearance", i18n::tr("settings.navigation.sections.appearance"), "adjustments-horizontal"},
-      {"dock",
-       i18n::tr("settings.navigation.sections.panels") + " y " + i18n::tr("settings.navigation.sections.dock"),
-       "layout-bottombar"},
-      {"bar", i18n::tr("settings.navigation.groups.widgets"), "puzzle"},
-      {"niri", "Configuración de " + i18n::tr("settings.navigation.sections.niri"), "niri"},
-      {"network",
-       i18n::tr("settings.navigation.sections.network") + " · " + i18n::tr("settings.navigation.groups.bluetooth"),
-        "wifi"},
-  };
-  if (bottomLayout.bottomNavOrder.has_value() && !bottomLayout.bottomNavOrder->empty()) {
-    std::vector<BottomNavItem> reordered;
-    for (const auto& id : *bottomLayout.bottomNavOrder) {
-      const auto it = std::ranges::find(bottomItems, id, &BottomNavItem::id);
-      if (it != bottomItems.end()) {
-        reordered.push_back(*it);
-      }
-    }
-    for (const auto& item : bottomItems) {
-      if (!std::ranges::any_of(reordered, [&item](const BottomNavItem& existing) {
-            return existing.id == item.id;
-          })) {
-        reordered.push_back(item);
-      }
-    }
-    bottomItems = std::move(reordered);
-  }
-  auto bottomNav = ui::row({
-      .align = FlexAlign::Stretch,
-      .gap = Style::spaceSm * scale,
-      .minHeight = 64.0F * scale,
-      .maxHeight = 64.0F * scale,
-      .fillWidth = true,
-      .configure = [scale](Flex& flex) {
-        aurora::neon::applyGlassRow(
-            flex, scale, 0.52F, ColorRole::Secondary, 0.18F, aurora::neon::EffectSurface::Settings
-        );
-        flex.setPadding(Style::spaceXs * scale, Style::spaceSm * scale);
-      },
-  });
-  for (const auto& item : bottomItems) {
-    const bool active = m_selectedSection == item.id;
-    bottomNav->addChild(ui::button({
-        .text = item.label,
-        .glyph = item.glyph,
-        .fontSize = Style::fontSizeCaption * scale,
-        .glyphSize = Style::fontSizeBody * scale,
-        .contentAlign = ButtonContentAlign::Center,
-        .variant = active ? ButtonVariant::TabActive : ButtonVariant::Tab,
-        .minHeight = 48.0F * scale,
-        .padding = Style::spaceXs * scale,
-        .gap = Style::spaceXs * scale,
-        .styleRadius = Style::radiusLg,
-        .styleRadiusScale = scale,
-        .flexGrow = 1.0F,
-        .onClick = [this, id = item.id] {
-          if (m_selectSection) {
-            m_selectSection(id);
-          }
-        },
-        .configure = [scale, active](Button& button) {
-          button.setFillWidth(true);
-          aurora::neon::applyNavButton(button, scale, active, false, aurora::neon::EffectSurface::Settings);
-          aurora::neon::applyGlassTile(
-              button, scale, 0.50F, ColorRole::Secondary, active, aurora::neon::EffectSurface::Settings
-          );
-          button.setTabStop(false);
-        },
-    }));
-  }
-  if (showBottomNav) {
-    main->addChild(std::move(bottomNav));
-  }
   logSettingsProfile("buildScene body", phaseProfileWatch);
   phaseProfileWatch.reset();
 

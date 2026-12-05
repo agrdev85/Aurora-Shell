@@ -715,6 +715,7 @@ _aurora_sources = files(
   'src/shell/settings/settings_content_common.cpp',
   'src/shell/settings/settings_content_home.cpp',
   'src/shell/settings/settings_content_plugins.cpp',
+  'src/shell/settings/settings_content_presets.cpp',
   'src/shell/settings/path_browse.cpp',
   'src/shell/settings/plugin_store_content.cpp',
   'src/shell/settings/plugin_store_tile.cpp',
@@ -745,7 +746,9 @@ _aurora_sources = files(
   'src/shell/settings/settings_registry_shell.cpp',
   'src/shell/settings/settings_registry_system.cpp',
   'src/shell/settings/settings_registry_presets.cpp',
-  'src/shell/settings/settings_sidebar.cpp',
+   'src/shell/settings/settings_navigation.cpp',
+   'src/shell/settings/settings_sidebar.cpp',
+   'src/shell/settings/settings_page_view.cpp',
   'src/shell/settings/font_family_catalog.cpp',
   'src/shell/settings/font_weight_catalog.cpp',
   'src/shell/settings/widget_settings_registry.cpp',
@@ -1290,6 +1293,7 @@ if build_tests
     'config_set_ipc',
     'config_system_layer',
     'config_aurora_preset',
+    'preset_bundle',
     'config_ordering',
     'preset_signing',
     'glass_tokens',
@@ -1383,6 +1387,7 @@ if build_tests
     'scrollbar_geometry',
     'secret_store',
     'security_primitives',
+    'settings_navigation',
     'settings_search',
     'smart_auto_hide',
     'state_store',
@@ -1436,7 +1441,7 @@ if build_tests
         override_options: ['b_ndebug=false'],
       )
       test_args = []
-      if test_name in ['desktop_entry_localization', 'config_system_layer', 'config_wallpaper_precedence', 'config_aurora_preset']
+      if test_name in ['desktop_entry_localization', 'config_system_layer', 'config_wallpaper_precedence', 'config_aurora_preset', 'preset_bundle']
         test_args = [meson.project_source_root() / 'assets']
       elif test_name == 'i18n_supported_languages'
         test_args = [meson.project_source_root() / 'assets' / 'translations']

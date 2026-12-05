@@ -18,7 +18,7 @@ namespace {
         : m_root(std::filesystem::temp_directory_path() / (std::string(name) + "-" + std::to_string(::getpid()))) {
       std::filesystem::remove_all(m_root);
       std::filesystem::create_directories(userDir());
-      std::filesystem::create_directories(m_root / "state" / "aurora");
+      std::filesystem::create_directories(m_root / "state" / "aurora-shell");
       std::filesystem::create_directories(m_root / "data");
       ::setenv("AURORA_CONFIG_HOME", (m_root / "config").c_str(), 1);
       ::setenv("AURORA_STATE_HOME", (m_root / "state").c_str(), 1);
@@ -33,8 +33,8 @@ namespace {
       std::filesystem::remove_all(m_root);
     }
 
-    [[nodiscard]] std::filesystem::path userDir() const { return m_root / "config" / "aurora"; }
-    [[nodiscard]] std::filesystem::path settingsPath() const { return m_root / "state" / "aurora" / "settings.toml"; }
+    [[nodiscard]] std::filesystem::path userDir() const { return m_root / "config" / "aurora-shell"; }
+    [[nodiscard]] std::filesystem::path settingsPath() const { return m_root / "state" / "aurora-shell" / "settings.toml"; }
 
   private:
     std::filesystem::path m_root;
@@ -110,7 +110,7 @@ mode = "light"
     std::filesystem::remove(root.userDir() / ".aurora-preset");
     config.forceReload();
     TEST_CHECK(config.config().theme.mode == ThemeMode::Light);
-    TEST_CHECK(config.config().theme.builtinPalette == "Aurora");
+    TEST_CHECK(config.config().theme.builtinPalette == "Cristal-Neon");
   }
 
 } // namespace

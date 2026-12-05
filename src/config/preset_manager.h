@@ -61,8 +61,21 @@ namespace aurora::config {
         const std::filesystem::path& outputPath, PresetExportMode mode, CredentialExportMode credentials,
         const std::vector<std::string>& sections = {}, bool sign = false
     );
+    static PresetOpResult exportBundle(
+        const std::filesystem::path& configDir, const std::filesystem::path& statePath,
+        const std::filesystem::path& outputDir, const std::vector<std::string>& sections = {},
+        CredentialExportMode credentials = CredentialExportMode::Omit, bool sign = false
+    );
     static PresetOpResult importPreset(
         const std::filesystem::path& configDir, const std::filesystem::path& presetPath
+    );
+    static PresetOpResult importBundle(
+        const std::filesystem::path& configDir, const std::filesystem::path& bundleDir
+    );
+    static std::vector<PresetEntry> listBundles(const std::filesystem::path& configDir);
+    static PresetOpResult saveBundleFromCurrent(
+        const std::filesystem::path& configDir, const std::filesystem::path& statePath,
+        std::string_view name, const std::vector<std::string>& sections = {}
     );
     static PresetOpResult applyPreset(const std::filesystem::path& configDir, std::string_view presetName);
     static PresetOpResult resetPreset(const std::filesystem::path& configDir);
@@ -83,6 +96,11 @@ namespace aurora::config {
     static PresetOpResult presetTrustList(const std::filesystem::path& configDir);
     static PresetOpResult previewPreset(
         const std::filesystem::path& configDir, const std::filesystem::path& file, PresetPreview& preview
+    );
+    // Leaf override paths defined by a preset file or bundle, following [include].files.
+    // Used to retire settings.toml overrides that would otherwise mask an applied preset.
+    static std::vector<std::vector<std::string>> overridePaths(
+        const std::filesystem::path& presetFileOrBundle
     );
   };
 

@@ -37,6 +37,9 @@ window-rule {
   open-floating true
   default-column-width { fixed 1080; }
   default-window-height { fixed 920; }
+  // Keep the focus ring as a border instead of a filled rectangle behind the
+  // window. The settings window is translucent, so the fill would tint it.
+  draw-border-with-background false
 }
 
 debug {
@@ -44,6 +47,10 @@ debug {
   honor-xdg-activation-with-invalid-serial
 }
 ```
+
+:::note
+`draw-border-with-background false` is required for the translucent settings window. By default Niri renders the focus ring as a solid rectangle behind windows, which shows through the settings window's glass background and tints it while the window is active.
+:::
 
 ## IPC Keybinds
 

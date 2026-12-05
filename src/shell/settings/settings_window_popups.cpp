@@ -484,6 +484,8 @@ void SettingsWindow::openImportConfigDialog() {
         notify::error("Aurora", i18n::tr("settings.window.import-config-error"), result.message);
         return;
       }
+      bool changed = false;
+      (void)m_config->clearOverridesForPreset(path, &changed);
       notify::info("Aurora", i18n::tr("settings.schema.system.presets.imported"), result.message);
       (void)process::runAsync({"aurora-shell", "msg", "config-reload"});
       return;
@@ -564,6 +566,113 @@ void SettingsWindow::openRestoreConfigDialog() {
                 (void)process::runAsync({"aurora-shell", "msg", "config-reload"});
               },
       }
+  );
+}
+
+void SettingsWindow::openPresetSaveDialog() {
+  if (m_config == nullptr || m_wayland == nullptr || m_renderContext == nullptr || m_surface == nullptr
+      || m_surface->xdgSurface() == nullptr) {
+    return;
+  }
+
+  const float scale = uiScale();
+  auto draft = std::make_shared<std::string>();
+  auto populate = [this, scale, draft](Flex& body) {
+    body.addChild(
+        ui::label({
+            .text = i18n::tr("settings.presets.save-dialog.description"),
+            .fontSize = Style::fontSizeBody * scale,
+            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+            .maxLines = 0,
+        })
+    );
+
+    Input* nameInput = nullptr;
+    body.addChild(
+        ui::input({
+            .out = &nameInput,
+            .value = *draft,
+            .placeholder = i18n::tr("settings.presets.save-dialog.placeholder"),
+            .fontSize = Style::fontSizeBody * scale,
+            .controlHeight = Style::controlHeight * scale,
+            .horizontalPadding = Style::spaceSm * scale,
+            .width = 320.0F * scale,
+            .height = Style::controlHeight * scale,
+        })
+    );
+    nameInput->setOnChange([this, draft, nameInput](const std::string& value) {
+      *draft = value;
+      nameInput->setInvalid(false);
+      if (m_editorSheetModal != nullptr) {
+        m_editorSheetModal->clearStatusMessage();
+      }
+    });
+
+    const auto apply = [this, nameInput, draft] {
+      const std::string name = StringUtils::trim(*draft);
+      if (name.empty() || m_config == nullptr) {
+        nameInput->setInvalid(true);
+        return;
+      }
+      const auto configDir = std::filesystem::path(m_config->configDirPath());
+      const auto stateDir = std::filesystem::path(m_config->settingsTomlPath()).parent_path();
+      const auto result = aurora::config::PresetManager::saveBundleFromCurrent(configDir, stateDir, name);
+      if (!result.ok) {
+        if (m_editorSheetModal != nullptr) {
+          m_editorSheetModal->setStatusMessage(i18n::tr("settings.presets.save-dialog.invalid"), true);
+        }
+        return;
+      }
+      if (m_editorSheetModal != nullptr) {
+        m_editorSheetModal->close();
+      }
+      notify::info("Aurora", i18n::tr("settings.presets.save-dialog.done"), name);
+      requestSceneRebuild();
+      (void)process::runAsync({"aurora-shell", "msg", "config-reload"});
+    };
+    nameInput->setOnSubmit([apply](const std::string&) { apply(); });
+
+    auto actions = ui::row({
+        .align = FlexAlign::Center,
+        .justify = FlexJustify::End,
+        .gap = Style::spaceSm * scale,
+    });
+    actions->addChild(
+        ui::button({
+            .text = i18n::tr("common.actions.cancel"),
+            .fontSize = Style::fontSizeBody * scale,
+            .variant = ButtonVariant::Ghost,
+            .minHeight = Style::controlHeight * scale,
+            .paddingV = Style::spaceXs * scale,
+            .paddingH = Style::spaceMd * scale,
+            .styleRadius = Style::radiusMd,
+            .styleRadiusScale = scale,
+            .onClick =
+                [this] {
+                  if (m_editorSheetModal != nullptr) {
+                    m_editorSheetModal->close();
+                  }
+                },
+        })
+    );
+    actions->addChild(
+        ui::button({
+            .text = i18n::tr("settings.presets.save-dialog.action"),
+            .fontSize = Style::fontSizeBody * scale,
+            .variant = ButtonVariant::Primary,
+            .minHeight = Style::controlHeight * scale,
+            .paddingV = Style::spaceXs * scale,
+            .paddingH = Style::spaceMd * scale,
+            .styleRadius = Style::radiusMd,
+            .styleRadiusScale = scale,
+            .onClick = apply,
+        })
+    );
+    body.addChild(std::move(actions));
+  };
+
+  openBarWidgetEditorSheet(
+      i18n::tr("settings.presets.save-dialog.title"), std::move(populate)
   );
 }
 
@@ -1055,7 +1164,7 @@ void SettingsWindow::openEffectPresetNameDialog(bool renaming) {
       if (m_editorSheetModal != nullptr) {
         m_editorSheetModal->close();
       }
-      requestContentRebuild(true, true);
+      requestSceneRebuild();
       requestRedraw();
     };
     nameInputPtr->setOnSubmit([apply](const std::string&) { apply(); });
@@ -1186,7 +1295,7 @@ void SettingsWindow::openEffectPresetDeleteDialog() {
       if (m_editorSheetModal != nullptr) {
         m_editorSheetModal->close();
       }
-      requestContentRebuild(true, true);
+      requestSceneRebuild();
       requestRedraw();
     };
     nameInputPtr->setOnSubmit([remove](const std::string&) { remove(); });
@@ -1245,7 +1354,7 @@ void SettingsWindow::resetEffectPresets() {
       showTransientStatus(i18n::tr("settings.errors.write"), true);
       return;
     }
-    requestContentRebuild(true, true);
+    requestSceneRebuild();
     requestRedraw();
   });
 }
@@ -2929,9 +3038,7 @@ void SettingsWindow::openPluginStore() {
                       m_pluginListDirty = true;
                     }
                     // Keep the store open, rebuild the sheet body so Add swaps to the install spinner.
-                    requestContentRebuild(
-                        /*refreshRegistry=*/false, /*refreshFilterRow=*/false, /*rebuildEditorSheet=*/true
-                    );
+                    requestContentRebuild(/*refreshRegistry=*/false, /*rebuildEditorSheet=*/true);
                   },
               .isEnabling = [this](
                                 const std::string& id
@@ -3268,7 +3375,7 @@ void SettingsWindow::openThemeExportDialog() {
   if (m_surface == nullptr || m_config == nullptr) return;
   FileDialogOptions options;
   options.mode = FileDialogMode::Save;
-  options.title = "Exportar theme.toml";
+  options.title = tr("settings.schema.panels.control-center-theme-export.title");
   options.defaultFilename = "aurora-theme.toml";
   options.extensions = {".toml"};
   const bool opened = FileDialog::open(std::move(options), [this](std::optional<std::filesystem::path> picked) {
@@ -3354,17 +3461,17 @@ void SettingsWindow::openThemeExportDialog() {
     std::error_code ec;
     std::filesystem::create_directories(picked->parent_path(), ec);
     if (!writeTextFileAtomic(*picked, ss.str())) {
-      m_statusMessage = "Error al exportar theme.toml";
+      m_statusMessage = tr("settings.schema.panels.control-center-theme-export.error");
       m_statusIsError = true;
       requestSceneRebuild();
       return;
     }
-    m_statusMessage = "theme.toml exportado";
+    m_statusMessage = tr("settings.schema.panels.control-center-theme-export.success");
     m_statusIsError = false;
     requestSceneRebuild();
   });
   if (!opened) {
-    m_statusMessage = "Error al exportar theme.toml";
+    m_statusMessage = tr("settings.schema.panels.control-center-theme-export.error");
     m_statusIsError = true;
     requestSceneRebuild();
   }
@@ -3374,14 +3481,14 @@ void SettingsWindow::openThemeImportDialog() {
   if (m_config == nullptr) return;
   FileDialogOptions options;
   options.mode = FileDialogMode::Open;
-  options.title = "Importar theme.toml";
+  options.title = tr("settings.schema.panels.control-center-theme-import.title");
   options.extensions = {".toml"};
   const bool opened = FileDialog::open(std::move(options), [this](std::optional<std::filesystem::path> picked) {
     if (!picked.has_value() || m_config == nullptr) return;
     toml::table imported;
     try { imported = toml::parse_file(picked->string()); }
     catch (const toml::parse_error& e) {
-      notify::error("Aurora", "Error al importar theme.toml", e.what());
+      notify::error("Aurora", tr("settings.schema.panels.control-center-theme-import.error"), e.what());
       return;
     }
     const auto configDir = m_config->configDirPath();
@@ -3393,7 +3500,7 @@ void SettingsWindow::openThemeImportDialog() {
     if (std::filesystem::exists(themePath, ec)) std::filesystem::copy_file(themePath, backupPath, std::filesystem::copy_options::overwrite_existing, ec);
     std::ostringstream ss; ss << imported;
     if (!writeTextFileAtomic(themePath, ss.str())) {
-      notify::error("Aurora", "Error al importar theme.toml", themePath.string());
+      notify::error("Aurora", tr("settings.schema.panels.control-center-theme-import.error"), themePath.string());
       return;
     }
     // Clear covered keys in settings.toml so imported theme is effective after restart.
@@ -3415,12 +3522,12 @@ void SettingsWindow::openThemeImportDialog() {
     }
     bool changed = false;
     m_config->clearOverrides(clear, &changed);
-    m_statusMessage = "theme.toml importado (persistente tras reiniciar)";
+    m_statusMessage = tr("settings.schema.panels.control-center-theme-import.success");
     m_statusIsError = false;
     requestSceneRebuild();
   });
   if (!opened) {
-    m_statusMessage = "Error al importar theme.toml";
+    m_statusMessage = tr("settings.schema.panels.control-center-theme-import.error");
     m_statusIsError = true;
     requestSceneRebuild();
   }

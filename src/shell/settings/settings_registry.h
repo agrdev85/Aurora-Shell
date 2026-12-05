@@ -30,6 +30,7 @@ namespace settings {
     Appearance,
     Wallpaper,
     Templates,
+    Presets,
     Desktop,
     LockScreen,
     Dock,
@@ -110,6 +111,7 @@ namespace settings {
     bool clearOnEmpty = false;
     bool allowEmptySelection = false; // empty selectedValue shows a cleared select (no matching option)
     bool segmented = false;           // render as Segmented pill group instead of dropdown Select
+    bool compact = false;             // segmented: smaller control height
     SelectValueType valueType = SelectValueType::String; // storage type for option values
     float preferredWidth = 0.0F;                         // 0 = default settings dropdown width
     std::vector<std::string> linkedPath;                 // companion path for groupedCommit / override reset
