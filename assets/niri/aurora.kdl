@@ -1,0 +1,227 @@
+input {
+    keyboard {
+        xkb {
+            layout "es,us"
+            options "grp:alt_shift_toggle"
+        }
+        numlock
+    }
+
+    touchpad {
+        tap
+        natural-scroll
+    }
+
+    mouse {
+    }
+}
+
+layout {
+    gaps 8
+    center-focused-column "on-overflow"
+    background-color "transparent"
+
+    preset-column-widths {
+        proportion 0.33333
+        proportion 0.5
+        proportion 0.66667
+    }
+
+    default-column-width {
+        proportion 0.5
+    }
+
+    focus-ring {
+        width 3
+        active-color "#89b4fa"
+        inactive-color "#45475a"
+        urgent-color "#f38ba8"
+    }
+
+    border {
+        off
+    }
+
+    shadow {
+        on
+        softness 20
+        spread 2
+        offset x=0 y=3
+        color "#0008"
+    }
+}
+
+animations {
+}
+
+window-rule {
+    geometry-corner-radius 12
+    clip-to-geometry true
+    background-effect {
+        blur true
+        xray false
+    }
+}
+
+window-rule {
+    match app-id="firefox$" title="^Picture-in-Picture$"
+    open-floating true
+}
+
+window-rule {
+    match app-id="dev.agrstudio.AuroraShell"
+    open-floating true
+    default-column-width {
+        fixed 1080
+    }
+    default-window-height {
+        fixed 680
+    }
+}
+
+window-rule {
+    match app-id="dev.agrstudio.AuroraShell"
+    draw-border-with-background false
+}
+
+
+layer-rule {
+    match namespace="^aurora-wallpaper"
+    place-within-backdrop true
+}
+
+layer-rule {
+    match namespace="^aurora-(bar-[^\"]+|notification|dock|panel|attached-panel|osd)$"
+    background-effect {
+        xray false
+    }
+}
+
+layer-rule {
+    match namespace="aurora-window-switcher"
+    background-effect {
+        blur true
+        xray false
+    }
+}
+
+debug {
+    honor-xdg-activation-with-invalid-serial
+}
+
+overview {
+    workspace-shadow {
+        off
+    }
+}
+
+blur {
+    passes 2
+    offset 3.0
+    noise 0.03
+    saturation 1.0
+}
+
+screenshot-path "~/Pictures/Screenshots/Niri %Y-%m-%d %H-%M-%S.png"
+
+hotkey-overlay {
+    skip-at-startup
+}
+
+spawn-sh-at-startup "command -v xwayland-satellite >/dev/null 2>&1 && exec xwayland-satellite"
+
+cursor {
+    xcursor-theme "Sweet-cursors"
+}
+// Output: configure per machine (example)
+// output "eDP-1" {
+//     scale 1.0
+//     transform "normal"
+// }
+binds {
+    Mod+Return { spawn "alacritty"; }
+    Mod+T { spawn "ptyxis"; }
+    Mod+D { spawn "fuzzel"; }
+
+    Mod+Space { spawn-sh "aurora-shell msg panel-toggle launcher"; }
+    Mod+S { spawn-sh "aurora-shell msg panel-toggle control-center"; }
+    Mod+Comma { spawn-sh "aurora-shell msg settings-toggle"; }
+    Alt+Tab { spawn-sh "aurora-shell msg window-switcher"; }
+    Alt+Shift+Tab { spawn-sh "aurora-shell msg window-switcher reverse"; }
+
+    Mod+Q { close-window; }
+    Mod+F { fullscreen-window; }
+    Mod+V { toggle-window-floating; }
+    Mod+M { maximize-window-to-edges; }
+    Mod+Tab { focus-window-previous; }
+    Mod+W { toggle-column-tabbed-display; }
+
+    Mod+Left { focus-column-left; }
+    Mod+Right { focus-column-right; }
+    Mod+Up { focus-window-up; }
+    Mod+Down { focus-window-down; }
+    Mod+Shift+Left { move-column-left; }
+    Mod+Shift+Right { move-column-right; }
+    Mod+Shift+Up { move-window-up; }
+    Mod+Shift+Down { move-window-down; }
+
+    Mod+Ctrl+Left { focus-monitor-left; }
+    Mod+Ctrl+Right { focus-monitor-right; }
+
+    Mod+1 { focus-workspace 1; }
+    Mod+2 { focus-workspace 2; }
+    Mod+3 { focus-workspace 3; }
+    Mod+4 { focus-workspace 4; }
+    Mod+5 { focus-workspace 5; }
+    Mod+6 { focus-workspace 6; }
+    Mod+7 { focus-workspace 7; }
+    Mod+8 { focus-workspace 8; }
+    Mod+9 { focus-workspace 9; }
+
+    Mod+Shift+1 { move-column-to-workspace 1; }
+    Mod+Shift+2 { move-column-to-workspace 2; }
+    Mod+Shift+3 { move-column-to-workspace 3; }
+    Mod+Shift+4 { move-column-to-workspace 4; }
+    Mod+Shift+5 { move-column-to-workspace 5; }
+
+    Mod+Page_Down { focus-workspace-down; }
+    Mod+Page_Up { focus-workspace-up; }
+
+    Mod+Minus { set-column-width "-10%"; }
+    Mod+Equal { set-column-width "+10%"; }
+
+    XF86AudioRaiseVolume { spawn-sh "aurora-shell msg volume-up"; }
+    XF86AudioLowerVolume { spawn-sh "aurora-shell msg volume-down"; }
+    XF86AudioMute { spawn-sh "aurora-shell msg volume-mute"; }
+    XF86MonBrightnessUp { spawn-sh "aurora-shell msg brightness-up"; }
+    XF86MonBrightnessDown { spawn-sh "aurora-shell msg brightness-down"; }
+    XF86AudioPlay { spawn-sh "aurora-shell msg media-play-pause"; }
+    XF86AudioNext { spawn-sh "aurora-shell msg media-next"; }
+    XF86AudioPrev { spawn-sh "aurora-shell msg media-previous"; }
+
+    Super+Alt+L { spawn-sh "aurora-shell msg session lock"; }
+    Mod+Shift+P { power-off-monitors; }
+    Mod+Shift+E { quit; }
+    Ctrl+Alt+Delete { quit; }
+
+    Print { screenshot; }
+    Ctrl+Print { screenshot-screen; }
+    Alt+Print { screenshot-window; }
+    Mod+K { spawn-sh "aurora-shell msg panel-toggle kenn/keybind-cheatsheet:cheatsheet"; }
+    Mod+Shift+T { spawn-sh "aurora-shell msg panel-toggle theblackdon/theme-switcher:editor"; }
+    Mod+Shift+C { spawn-sh "aurora-shell msg panel-toggle theblackdon/theme-switcher:carousel"; }
+    Mod+Shift+V { spawn-sh "aurora-shell msg panel-toggle wallpaper"; }
+    Mod+Ctrl+1 { spawn-sh "for b in neon_glass minimal_floating cyberpunk_hud compact_dock retro_terminal; do aurora-shell msg config-set bar.$b.enabled false; done; aurora-shell msg config-set bar.main.enabled true"; }
+    Mod+Ctrl+2 { spawn-sh "for b in main minimal_floating cyberpunk_hud compact_dock retro_terminal; do aurora-shell msg config-set bar.$b.enabled false; done; aurora-shell msg config-set bar.neon_glass.enabled true"; }
+    Mod+Ctrl+3 { spawn-sh "for b in main neon_glass cyberpunk_hud compact_dock retro_terminal; do aurora-shell msg config-set bar.$b.enabled false; done; aurora-shell msg config-set bar.minimal_floating.enabled true"; }
+    Mod+Ctrl+4 { spawn-sh "for b in main neon_glass minimal_floating compact_dock retro_terminal; do aurora-shell msg config-set bar.$b.enabled false; done; aurora-shell msg config-set bar.cyberpunk_hud.enabled true"; }
+    Mod+Ctrl+5 { spawn-sh "for b in main neon_glass minimal_floating cyberpunk_hud retro_terminal; do aurora-shell msg config-set bar.$b.enabled false; done; aurora-shell msg config-set bar.compact_dock.enabled true"; }
+    Mod+Ctrl+6 { spawn-sh "for b in main neon_glass minimal_floating cyberpunk_hud compact_dock; do aurora-shell msg config-set bar.$b.enabled false; done; aurora-shell msg config-set bar.retro_terminal.enabled true"; }
+    // aurora-shell:binds-begin
+    // aurora-shell:binds-end
+}
+
+
+
+
+

@@ -22,7 +22,9 @@ local loadThemes
 -- ── state ───────────────────────────────────────────────────────────────────
 -- Module globals outlive a close, so a reopen shows the last view at once.
 
-local view = "installed"       -- "installed" | "more"
+local contentType = "icons"    -- "icons" | "themes" | "cursors"
+local views = { icons = "installed", themes = "installed", cursors = "installed" }
+local view = "installed"       -- "installed" | "more", for the current contentType
 local busy = false
 local status, statusTone = "", "on_surface_variant"
 local refreshGen = 0           -- a refresh whose answer lands after a newer one is ignored
@@ -39,13 +41,33 @@ local openFamilies = {}        -- family parent -> open in the sidebar (absent: 
 local pendingReset = false
 local undone = false           -- after a reset every layer reads "not set"; that is the point
 
-local query, sortIndex, page = "", 0, 0
-local results = nil            -- nil = never searched; {} = searched, nothing found
-local total = 0
-local expanded = ""            -- gnome-look item id whose files are showing
-local previews = {}            -- item id -> local path of its downloaded preview
-local fetching = nil           -- { state = path, name = string, info = table } while a fetch runs
+local TYPE_ARG = { icons = "icon", themes = "theme", cursors = "cursor" }
+
+local function newBrowse()
+  return { query = "", sortIndex = 0, page = 0, results = nil, total = 0,
+           expanded = "", previews = {} }
+end
+-- One search state per tab: results, sort and page never leak between them.
+local browse = { icons = newBrowse(), themes = newBrowse(), cursors = newBrowse() }
+
+-- Installed state for Themes and Cursors; Icons keeps its richer view above.
+local function newOther()
+  return { themes = {}, current = nil, selected = "", loaded = false,
+           pendingRemove = "", pendingReset = false, failedLayers = {} }
+end
+local others = { themes = newOther(), cursors = newOther() }
+local pendingConflict = nil    -- { kind, names, archive?, source? } awaiting an answer
+
+local fetching = nil           -- { state = path, name = string, kind = string, info = table }
 local fetchSeq = 0
+
+local function browseState()
+  return browse[contentType]
+end
+
+local function otherState()
+  return others[contentType]
+end
 
 local function tr(key)
   return aurora.tr(key)
@@ -56,11 +78,34 @@ local function setStatus(text, tone)
   statusTone = tone or "on_surface_variant"
 end
 
+-- The engine answers in English; show the user its failures in their language.
+local function engineError(message)
+  local text = tostring(message or "")
+  if string.find(text, "invalid cursor theme", 1, true)
+      or string.find(text, "has no cursors/ folder", 1, true) then
+    return tr("invalid_cursor")
+  end
+  local name = string.match(text, "cursor theme not found:%s*(.+)$")
+  if name ~= nil then
+    return string.gsub(tr("cursor_not_found"), "{name}", name)
+  end
+  return text
+end
+
 local function fail(message)
   busy = false
+  message = engineError(message)
   setStatus(message, "error")
   aurora.notifyError(tr("title"), message)
   render()
+end
+
+-- An install finishes in Installed; it must not yank another tab's view.
+local function showInstalled(kind)
+  views[kind] = "installed"
+  if contentType == kind then
+    view = "installed"
+  end
 end
 
 -- ── engine ──────────────────────────────────────────────────────────────────
@@ -227,6 +272,24 @@ local function loadSpecimen(name)
   end)
 end
 
+local otherSpecimens = { themes = {}, cursors = {} }
+
+local function loadOtherSpecimen(kind, name)
+  if name == "" then
+    return
+  end
+  local key = `{kind}|{name}`
+  if otherSpecimens[kind][key] ~= nil then
+    return
+  end
+  call(`specimen {shellQuote(name)} --type {TYPE_ARG[kind]}`, function(result)
+    if result ~= nil then
+      otherSpecimens[kind][key] = result
+      render()
+    end
+  end)
+end
+
 local function selectTheme(name)
   selected = name
   -- Keep the selection visible: a variant's family opens around it.
@@ -312,6 +375,9 @@ local function themeRow(theme, isChild, children)
     onClick = function() selectTheme(theme.name) end,
   }, {
     lead,
+    (theme.preview or "") ~= "" and ui.image({ key = `thumb_{theme.name}`, path = theme.preview,
+                                              width = 18, height = 18, fit = "contain" })
+      or ui.box({ width = 0, height = 0 }),
     ui.label({ text = isChild and childLabel(theme) or theme.title, fontSize = 13, maxLines = 1,
                flexGrow = 1, fontWeight = isSelected and "bold" or "normal",
                color = broken and "tertiary" or (isSelected and "on_surface" or "on_surface_variant") }),
@@ -572,27 +638,29 @@ end
 -- ── get more view ───────────────────────────────────────────────────────────
 
 local function previewFor(item)
-  local path = previews[item.id]
+  local path = browseState().previews[item.id]
   if path ~= nil then
-    return ui.image({ key = `preview_{item.id}`, path = path, width = 128, height = 90,
-                      fit = "cover", radius = 8 })
+    return ui.image({ key = `preview_{contentType}_{item.id}`, path = path, width = 128,
+                      height = 90, fit = "cover", radius = 8 })
   end
   return ui.box({ width = 128, height = 90, radius = 8, fill = "surface_variant" })
 end
 
-local function loadPreview(item)
+-- `kind` is the tab the search ran for: its answer may land after a switch.
+local function loadPreview(item, kind)
+  local state = browse[kind]
   local data = aurora.pluginDataDir()
-  if previews[item.id] ~= nil or item.preview == "" or data == nil then
+  if state.previews[item.id] ~= nil or item.preview == "" or data == nil then
     return
   end
-  local dest = `{data}/preview-{item.id}.jpg`
+  local dest = `{data}/preview-{kind}-{item.id}.jpg`
   if aurora.fileExists(dest) then
-    previews[item.id] = dest
+    state.previews[item.id] = dest
     return
   end
   aurora.download(item.preview, dest, function(ok)
     if ok then
-      previews[item.id] = dest
+      state.previews[item.id] = dest
       render()
     end
   end)
@@ -604,7 +672,8 @@ local function fileRows(item)
   end
   local rows = {}
   for _, file in ipairs(item.files) do
-    table.insert(rows, ui.row({ key = `file_{item.id}_{file.index}`, gap = 10, align = "center" }, {
+    table.insert(rows, ui.row({ key = `file_{contentType}_{item.id}_{file.index}`, gap = 10,
+                                align = "center" }, {
       ui.label({ text = file.name, fontSize = 12, maxLines = 1, flexGrow = 1 }),
       ui.label({ text = megabytes(file.kb), fontSize = 11, color = "on_surface_variant" }),
       ui.button({ text = tr("install"), glyph = "download", variant = "outline",
@@ -616,11 +685,12 @@ local function fileRows(item)
 end
 
 local function resultRow(item)
-  local open = expanded == item.id
+  local state = browseState()
+  local open = state.expanded == item.id
   local children = {
     ui.row({ gap = 14, align = "center",
              onClick = function()
-               expanded = open and "" or item.id
+               state.expanded = open and "" or item.id
                render()
              end }, {
       previewFor(item),
@@ -638,8 +708,8 @@ local function resultRow(item)
   if open then
     table.insert(children, ui.column({ gap = 6, paddingH = 4, align = "stretch" }, fileRows(item)))
   end
-  return ui.column({ key = `item_{item.id}_{open and "open" or "shut"}`, gap = 10, padding = 8,
-                     radius = 10,
+  return ui.column({ key = `item_{contentType}_{item.id}_{open and "open" or "shut"}`, gap = 10,
+                     padding = 8, radius = 10,
                      fill = open and "surface_variant" or nil, align = "stretch" }, children)
 end
 
@@ -658,29 +728,43 @@ local function progressLine()
   return ui.label({ text = text, fontSize = 12, color = "primary" })
 end
 
+local function searchPlaceholder()
+  if contentType == "icons" then
+    return tr("search_placeholder")
+  end
+  return tr(`search_placeholder_{contentType}`)
+end
+
+local function resultsWord()
+  return contentType == "cursors" and tr("results_cursors") or tr("results")
+end
+
 local function moreView()
+  local state = browseState()
   local list = {}
-  if busy and (results == nil or #results == 0) then
+  if busy and (state.results == nil or #state.results == 0) then
     list = { ui.label({ text = tr("searching"), fontSize = 12, color = "on_surface_variant" }) }
-  elseif results == nil then
+  elseif state.results == nil then
     -- Only "Searching" while a search really runs; otherwise say what to do.
     list = { ui.label({ text = tr("search_hint"), fontSize = 12, color = "on_surface_variant" }) }
-  elseif #results == 0 then
+  elseif #state.results == 0 then
     list = { ui.label({ text = tr("no_results"), fontSize = 12, color = "on_surface_variant" }) }
   else
-    for _, item in ipairs(results) do
+    for _, item in ipairs(state.results) do
       table.insert(list, resultRow(item))
     end
   end
-  local pages = math.max(1, math.ceil(total / 20))
-  return ui.column({ key = "view_more", flexGrow = 1, gap = 12, align = "stretch" }, {
+  local pages = math.max(1, math.ceil(state.total / 20))
+  return ui.column({ key = `view_more_{contentType}`, flexGrow = 1, gap = 12, align = "stretch" }, {
     ui.row({ gap = 8, align = "center" }, {
-      ui.input({ key = "query", placeholder = tr("search_placeholder"), value = query,
-                 flexGrow = 1, onChange = "onQueryChange", onSubmit = "onSearch" }),
-      ui.select({ key = "sort", options = { tr("sort_popular"), tr("sort_new"), tr("sort_rating") },
-                  selectedIndex = sortIndex, width = 140, onChange = "onSortChange" }),
-      ui.button({ key = "search", text = tr("search"), glyph = "search", variant = "outline",
-                  enabled = not busy, onClick = "onSearch" }),
+      ui.input({ key = `query_{contentType}`, placeholder = searchPlaceholder(),
+                 value = state.query, flexGrow = 1,
+                 onChange = "onQueryChange", onSubmit = "onSearch" }),
+      ui.select({ key = `sort_{contentType}`,
+                  options = { tr("sort_popular"), tr("sort_new"), tr("sort_rating") },
+                  selectedIndex = state.sortIndex, width = 140, onChange = "onSortChange" }),
+      ui.button({ key = `search_{contentType}`, text = tr("search"), glyph = "search",
+                  variant = "outline", enabled = not busy, onClick = "onSearch" }),
     }),
     progressLine(),
     ui.scroll({ flexGrow = 1, gap = 6 }, list),
@@ -688,20 +772,303 @@ local function moreView()
     -- (a failed search, say) takes the count's place, so no extra row hangs
     -- below the pagination.
     ui.row({ gap = 8, align = "center" }, {
-      ui.label({ text = status ~= "" and status or `{total} {tr("results")}`, fontSize = 12,
+      ui.label({ text = status ~= "" and status or `{state.total} {resultsWord()}`, fontSize = 12,
                  color = status ~= "" and statusTone or "on_surface_variant", maxLines = 1,
                  flexGrow = 1 }),
-      ui.button({ key = "prev", text = tr("previous"), variant = "ghost", controlSize = "sm",
-                  enabled = not busy and page > 0, onClick = "onPrevPage" }),
-      ui.label({ text = `{tr("page")} {page + 1} / {pages}`, fontSize = 12,
+      ui.button({ key = `prev_{contentType}`, text = tr("previous"), variant = "ghost",
+                  controlSize = "sm", enabled = not busy and state.page > 0,
+                  onClick = "onPrevPage" }),
+      ui.label({ text = `{tr("page")} {state.page + 1} / {pages}`, fontSize = 12,
                  color = "on_surface_variant" }),
-      ui.button({ key = "next", text = tr("next"), variant = "ghost", controlSize = "sm",
-                  enabled = not busy and page + 1 < pages, onClick = "onNextPage" }),
+      ui.button({ key = `next_{contentType}`, text = tr("next"), variant = "ghost",
+                  controlSize = "sm", enabled = not busy and state.page + 1 < pages,
+                  onClick = "onNextPage" }),
     }),
   })
 end
 
--- ── frame ───────────────────────────────────────────────────────────────────
+-- ── themes and cursors ─────────────────────────────────────────────────────
+-- Same list/detail layout as Icons, without the icon-only extras (specimen,
+-- folder colours): the engine does the list, apply, reset and remove.
+
+local function otherByNameIn(kind, name)
+  for _, theme in ipairs(others[kind].themes) do
+    if theme.name == name then
+      return theme
+    end
+  end
+  return nil
+end
+
+local function otherByName(name)
+  return otherByNameIn(contentType, name)
+end
+
+local function otherRow(theme)
+  local state = otherState()
+  local isSelected = theme.name == state.selected
+  local inUse = state.current ~= nil and state.current.theme == theme.name
+  return ui.row({
+    key = `other_{contentType}_{theme.name}_{isSelected and "on" or "off"}`, gap = 4,
+    align = "center", paddingH = 6, paddingV = 6, radius = 8,
+    fill = isSelected and "surface_variant" or nil,
+    onClick = function()
+      state.selected = theme.name
+      state.pendingRemove = ""
+      loadOtherSpecimen(contentType, theme.name)
+      render()
+    end,
+  }, {
+    (theme.preview or "") ~= "" and ui.image({ key = `thumb_{contentType}_{theme.name}`,
+                                              path = theme.preview, width = 22, height = 22,
+                                              fit = "contain" })
+      or ui.box({ width = 0, height = 0 }),
+    ui.label({ text = theme.title, fontSize = 13, maxLines = 1, flexGrow = 1,
+               fontWeight = isSelected and "bold" or "normal",
+               color = isSelected and "on_surface" or "on_surface_variant" }),
+    inUse and ui.glyph({ name = "check", size = 14, color = "primary" })
+      or ui.box({ width = 0, height = 0 }),
+  })
+end
+
+local function otherList()
+  local state = otherState()
+  local rows = {}
+  for _, theme in ipairs(state.themes) do
+    table.insert(rows, otherRow(theme))
+  end
+  if #rows == 0 then
+    rows = { ui.label({ text = busy and tr("loading") or tr(`no_{contentType}_installed`),
+                        fontSize = 12, color = "on_surface_variant" }) }
+  end
+  return ui.column({ width = LIST_WIDTH, gap = 8, align = "stretch" }, {
+    ui.scroll({ flexGrow = 1, gap = 2 }, rows),
+    ui.separator({}),
+    ui.label({ text = tr("install_from"), fontSize = 12, color = "on_surface_variant" }),
+    ui.button({ key = `pick_folder_{contentType}`, text = tr("pick_folder"), glyph = "folder",
+                variant = "outline", controlSize = "sm", enabled = not busy,
+                onClick = "onPickFolder" }),
+  })
+end
+
+local function otherActionBar()
+  local state = otherState()
+  if state.pendingReset then
+    return ui.column({ key = `footer_reset_{contentType}`, gap = 8, align = "stretch" }, {
+      ui.label({ text = tr("reset_explain_generic"), fontSize = 12,
+                 color = "on_surface_variant" }),
+      ui.row({ gap = 8, align = "center" }, {
+        ui.spacer({ flexGrow = 1 }),
+        ui.button({ key = `reset_cancel_{contentType}`, text = tr("cancel"), variant = "ghost",
+                    controlSize = "sm",
+                    onClick = function()
+                      state.pendingReset = false
+                      render()
+                    end }),
+        ui.button({ key = `reset_confirm_{contentType}`, text = tr("reset_short"),
+                    variant = "destructive", controlSize = "sm", enabled = not busy,
+                    onClick = "onReset" }),
+      }),
+    })
+  end
+  local theme = otherByName(state.selected)
+  local inUse = theme ~= nil and state.current ~= nil and state.current.theme == theme.name
+  local useNeeded = theme ~= nil
+    and (not inUse or not state.current.consistent or next(state.failedLayers) ~= nil)
+  return ui.row({ key = `footer_other_{contentType}`, gap = 8, align = "center" }, {
+    ui.label({ text = status, fontSize = 12, color = statusTone, maxLines = 1, flexGrow = 1 }),
+    ui.button({ key = `reset_{contentType}`, text = tr("reset_short"), glyph = "arrow-back-up",
+                variant = "ghost", controlSize = "sm", enabled = not busy,
+                onClick = function()
+                  state.pendingReset = true
+                  render()
+                end }),
+    useNeeded and ui.button({ key = `use_{contentType}`, text = tr("apply"), variant = "primary",
+                              enabled = not busy, onClick = "onUse" })
+      or ui.box({ width = 0, height = 0 }),
+  })
+end
+
+local function otherSpecimenSheet(kind, theme)
+  local key = `{kind}|{theme.name}`
+  local spec = otherSpecimens[kind][key]
+  if kind == "themes" then
+    if spec == nil then
+      loadOtherSpecimen(kind, theme.name)
+      return ui.label({ text = tr("loading"), fontSize = 12, color = "on_surface_variant" })
+    end
+    local groups = spec.groups or {}
+    local rows = {}
+    for _, group in ipairs(groups) do
+      local cells = { ui.label({ text = tr(`group_{group.group}`), fontSize = 12, minWidth = 72,
+                                 color = "on_surface_variant" }) }
+      for _, icon in ipairs(group.icons or {}) do
+        if (icon.path or "") ~= "" then
+          table.insert(cells, ui.image({ key = `themespec_{theme.name}_{icon.name}`, path = icon.path,
+                                         width = 28, height = 28, fit = "contain",
+                                         tooltip = `{theme.title} — {tr(icon.name)}` }))
+        else
+          table.insert(cells, ui.box({ width = 28, height = 28, radius = 6, border = "outline",
+                                       borderWidth = 1, tooltip = `{icon.name}: {tr("missing_icon")}` }))
+        end
+      end
+      if #cells > 1 then
+        table.insert(rows, ui.row({ key = `themespecrow_{theme.name}_{group.group}`, gap = 18,
+                                    align = "center", minHeight = 28 }, cells))
+      end
+    end
+    local preview = spec.preview or theme.preview or ""
+    local body = {}
+    if #rows > 0 then
+      table.insert(body, ui.column({ gap = 14, padding = 18, radius = 12, fill = "surface_variant",
+                                     align = "stretch" }, rows))
+    end
+    if preview ~= "" then
+      table.insert(body, ui.image({ key = `themeprev_{theme.name}`, path = preview, width = 520, height = 300,
+                                    fit = "contain", radius = 12,
+                                    tooltip = (theme.comment or "") ~= "" and `{theme.title} — {theme.comment}` or theme.title }))
+    elseif #rows == 0 then
+      table.insert(body, ui.column({ gap = 10, padding = 24, radius = 12, fill = "surface_variant", align = "center" }, {
+        ui.glyph({ name = "palette", size = 56, color = "on_surface_variant" }),
+        ui.label({ text = theme.title, fontSize = 14, fontWeight = "bold", color = "on_surface" }),
+        ui.label({ text = tr("no_preview"), fontSize = 12, color = "on_surface_variant" }),
+      }))
+    end
+    return ui.column({ gap = 12, align = "stretch" }, body)
+  end
+  if spec == nil then
+    loadOtherSpecimen(kind, theme.name)
+    return ui.label({ text = tr("loading"), fontSize = 12, color = "on_surface_variant" })
+  end
+  local groups = spec.groups or {}
+  local rows = {}
+  for _, group in ipairs(groups) do
+    local cells = { ui.label({ text = tr("tab_cursors"), fontSize = 12, minWidth = 72,
+                               color = "on_surface_variant" }) }
+    for _, icon in ipairs(group.icons or {}) do
+      if (icon.path or "") ~= "" then
+        table.insert(cells, ui.image({ key = `curspec_{theme.name}_{icon.name}`, path = icon.path,
+                                       width = 40, height = 40, fit = "contain", tooltip = icon.name }))
+      end
+    end
+    if #cells > 1 then
+      table.insert(rows, ui.row({ key = `curspecrow_{theme.name}`, gap = 18, align = "center",
+                                  minHeight = 40 }, cells))
+    end
+  end
+  if #rows == 0 then return ui.label({ text = tr("missing_icon"), fontSize = 12, color = "on_surface_variant" }) end
+  return ui.column({ gap = 14, padding = 18, radius = 12, fill = "surface_variant",
+                     align = "stretch" }, rows)
+end
+
+local function otherDetail()
+  local state = otherState()
+  local theme = otherByName(state.selected)
+  local inUse = theme ~= nil and state.current ~= nil and state.current.theme == theme.name
+  local armed = theme ~= nil and state.pendingRemove == theme.name
+  local header = {
+    ui.label({ text = theme ~= nil and theme.title or tr(`tab_{contentType}`), fontSize = 22,
+               fontWeight = "bold", maxLines = 1, flexGrow = 1 }),
+  }
+  if inUse then
+    table.insert(header, ui.label({ text = tr("in_use"), fontSize = 12, color = "primary" }))
+  end
+  if theme ~= nil and theme.removable then
+    table.insert(header, ui.button({
+      key = `remove_other_{armed and "armed" or "idle"}`,
+      text = armed and tr("confirm_remove") or nil,
+      glyph = not armed and "trash" or nil,
+      variant = armed and "destructive" or "ghost", controlSize = "sm",
+      tooltip = inUse and tr("in_use_family") or tr("remove"),
+      enabled = not busy and not inUse,
+      onClick = function()
+        if armed then
+          onRemove(theme.name)
+        else
+          state.pendingRemove = theme.name
+          render()
+        end
+      end,
+    }))
+  end
+  local body = {}
+  if theme == nil then
+    table.insert(body, ui.label({ text = tr(`{contentType}_placeholder`), fontSize = 13,
+                                  color = "on_surface_variant" }))
+  else
+    loadOtherSpecimen(contentType, theme.name)
+    if (theme.comment or "") ~= "" then
+      table.insert(body, ui.label({ text = theme.comment, fontSize = 12, maxLines = 2,
+                                    color = "on_surface_variant" }))
+    end
+    table.insert(body, otherSpecimenSheet(contentType, theme))
+    if state.current ~= nil and not state.current.consistent and not busy then
+      table.insert(body, ui.label({ text = tr("drift"), fontSize = 12, color = "tertiary" }))
+      for _, name in ipairs(sortedKeys(state.current.layers or {})) do
+        local value = state.current.layers[name]
+        if value ~= state.current.theme then
+          table.insert(body, ui.label({
+            text = `{layerName(name)}: {value ~= "" and value or tr("not_set")}`,
+            fontSize = 11, color = "tertiary", maxLines = 1 }))
+        end
+      end
+    end
+    for _, name in ipairs(sortedKeys(state.failedLayers)) do
+      table.insert(body, ui.label({ text = `{layerName(name)}: {state.failedLayers[name]}`,
+                                    fontSize = 11, color = "tertiary", maxLines = 1 }))
+    end
+  end
+  return ui.column({ flexGrow = 1, gap = 14, align = "stretch" }, {
+    ui.row({ gap = 10, align = "center" }, header),
+    ui.scroll({ key = `sheet_{contentType}`, flexGrow = 1, gap = 10 }, body),
+    otherActionBar(),
+  })
+end
+
+local function otherInstalledView()
+  return ui.row({ key = `view_{contentType}_installed`, flexGrow = 1, gap = 20,
+                  align = "stretch" }, {
+    otherList(),
+    otherDetail(),
+  })
+end
+
+-- The answer may land after a switch: everything goes through `kind`.
+local function loadOthers(kind)
+  local state = others[kind]
+  state.gen = (state.gen or 0) + 1
+  local gen = state.gen
+  busy = true
+  setStatus(tr("loading"))
+  render()
+  call(`list --type {TYPE_ARG[kind]}`, function(result, err)
+    if gen ~= state.gen then
+      return
+    end
+    if result == nil then
+      fail(err)
+      return
+    end
+    state.themes = result.themes or {}
+    call(`current --type {TYPE_ARG[kind]}`, function(cur)
+      if gen ~= state.gen then
+        return
+      end
+      state.current = cur
+      state.loaded = true
+      busy = false
+      setStatus("")
+      if state.selected == "" or otherByNameIn(kind, state.selected) == nil then
+        local inUse = cur ~= nil and otherByNameIn(kind, cur.theme or "")
+        state.selected = inUse ~= nil and cur.theme
+          or (state.themes[1] ~= nil and state.themes[1].name or "")
+      end
+      render()
+    end)
+  end)
+end
+
+-- ── frame ──────────────────────────────────────────────────────────────────
 
 local function viewButton(id, labelKey)
   return ui.button({ key = `view_{id}`, text = tr(labelKey),
@@ -709,19 +1076,59 @@ local function viewButton(id, labelKey)
                      onClick = function() onView(id) end })
 end
 
+local function typeButton(id, labelKey)
+  return ui.button({ key = `type_{id}`, text = tr(labelKey),
+                     variant = contentType == id and "primary" or "ghost", controlSize = "sm",
+                     onClick = function() onContentType(id) end })
+end
+
+local function contentView()
+  if view == "more" then
+    return moreView()
+  elseif contentType == "icons" then
+    return installedView()
+  end
+  return otherInstalledView()
+end
+
+local function conflictBar()
+  if pendingConflict == nil then
+    return ui.box({ height = 0 })
+  end
+  local names = table.concat(pendingConflict.names or {}, ", ")
+  return ui.column({ key = "conflict", gap = 8, padding = 12, radius = 10,
+                     fill = "surface_variant", align = "stretch" }, {
+    ui.label({ text = string.gsub(tr("conflict_explain"), "{name}", names), fontSize = 13 }),
+    ui.row({ gap = 8, align = "center" }, {
+      ui.spacer({ flexGrow = 1 }),
+      ui.button({ key = "conflict_cancel", text = tr("cancel"), variant = "ghost",
+                  controlSize = "sm", onClick = "onConflictCancel" }),
+      ui.button({ key = "conflict_rename", text = tr("rename"), variant = "outline",
+                  controlSize = "sm", enabled = not busy, onClick = "onConflictRename" }),
+      ui.button({ key = "conflict_overwrite", text = tr("overwrite"), variant = "destructive",
+                  controlSize = "sm", enabled = not busy, onClick = "onConflictOverwrite" }),
+    }),
+  })
+end
 
 render = function()
   panel.render(ui.column({ flexGrow = 1, gap = 16, align = "stretch" }, {
     ui.row({ gap = 8, align = "center" }, {
       ui.label({ text = tr("title"), fontSize = 16, fontWeight = "bold", flexGrow = 1 }),
-      viewButton("installed", "view_installed"),
-      viewButton("more", "view_more"),
+      typeButton("icons", "tab_icons"),
+      typeButton("themes", "tab_themes"),
+      typeButton("cursors", "tab_cursors"),
       ui.button({ key = "reload", glyph = "refresh", variant = "ghost", tooltip = tr("reload"),
                   enabled = not busy, onClick = "onReload" }),
       ui.button({ key = "close", glyph = "close", variant = "ghost", tooltip = tr("close"),
                   onClick = "onCloseClicked" }),
     }),
-    view == "installed" and installedView() or moreView(),
+    ui.row({ gap = 8, align = "center" }, {
+      viewButton("installed", "view_installed"),
+      viewButton("more", "view_more"),
+    }),
+    contentView(),
+    conflictBar(),
   }))
 end
 
@@ -751,22 +1158,51 @@ local function pick()
   )
 end
 
+local function refreshKind(kind)
+  if kind == "icons" then
+    specimens, folderInfo = {}, {}
+    loadThemes(true)
+  else
+    loadOthers(kind)
+  end
+end
+
+-- A name already on disk is the user's call: overwrite, keep both, or cancel.
+local function installDone(kind, result)
+  busy = false
+  if type(result.conflicts) == "table" and #result.conflicts > 0 then
+    pendingConflict = { kind = kind, names = result.conflicts, source = result.source }
+    setStatus("")
+    render()
+    return
+  end
+  local names = table.concat(result.installed or {}, ", ")
+  local action = kind == "icons" and tr("use") or tr("apply")
+  setStatus(`{tr("installed")} {names}: {string.gsub(tr("installed_hint"), "{action}", action)}`,
+            "primary")
+  aurora.notify(tr("title"), `{tr("installed")} {names}`)
+  if kind == "icons" then
+    specimens, folderInfo = {}, {}
+    selected = (result.installed or {})[1] or selected
+  elseif (result.installed or {})[1] ~= nil then
+    others[kind].selected = result.installed[1]
+  end
+  showInstalled(kind)
+  refreshKind(kind)
+end
+
 local function install(path)
+  local kind = contentType
   busy = true
   setStatus(tr("installing"))
   render()
-  call(`install {shellQuote(path)}`, function(result, err)
+  call(`install {shellQuote(path)} --type {TYPE_ARG[kind]}`, function(result, err)
     if result == nil then
       fail(err)
       return
     end
-    local names = table.concat(result.installed, ", ")
-    setStatus(`{tr("installed")} {names}`, "primary")
-    aurora.notify(tr("title"), `{tr("installed")} {names}`)
-    specimens, folderInfo = {}, {}
-    selected = result.installed[1] or selected
-    view = "installed"
-    loadThemes(true)
+    result.source = path
+    installDone(kind, result)
   end)
 end
 
@@ -774,6 +1210,9 @@ end
 
 function onOpen(_context)
   pendingReset, pendingRemove = false, ""
+  if contentType ~= "icons" then
+    otherState().pendingReset, otherState().pendingRemove = false, ""
+  end
   -- A download may have finished while the panel was closed.
   if fetching ~= nil then
     panel.setWantsSecondTicks(true)
@@ -792,7 +1231,11 @@ function onOpen(_context)
       return
     end
   end
-  loadThemes(true)
+  if contentType == "icons" then
+    loadThemes(true)
+  else
+    loadOthers(contentType)
+  end
 end
 
 function onCloseClicked()
@@ -800,6 +1243,14 @@ function onCloseClicked()
 end
 
 function onReload()
+  if contentType ~= "icons" then
+    if view == "more" then
+      onSearch()
+    else
+      loadOthers(contentType)
+    end
+    return
+  end
   specimens, folderInfo = {}, {}
   if view == "more" then
     onSearch()
@@ -808,10 +1259,35 @@ function onReload()
   end
 end
 
+function onContentType(id)
+  if contentType == id then
+    return
+  end
+  views[contentType] = view
+  contentType = id
+  view = views[id] or "installed"
+  pendingReset, pendingRemove = false, ""
+  if contentType ~= "icons" then
+    otherState().pendingReset, otherState().pendingRemove = false, ""
+  end
+  setStatus("")
+  -- A tab with a query in its box refreshes as soon as it opens.
+  if view == "more" and trim(browseState().query) ~= "" then
+    onSearch()
+    return
+  end
+  if contentType ~= "icons" and view == "installed" and not otherState().loaded then
+    loadOthers(contentType)
+    return
+  end
+  render()
+end
+
 function onView(id)
   view = id
+  views[contentType] = id
   pendingReset = false
-  if id == "more" and results == nil then
+  if id == "more" and browseState().results == nil then
     onSearch()
     return
   end
@@ -846,8 +1322,58 @@ local function applyFolderColor(name, done)
   end)
 end
 
+local function onUseOther()
+  local kind = contentType
+  local state = others[kind]
+  if state.selected == "" then
+    return
+  end
+  busy = true
+  state.failedLayers = {}
+  setStatus(tr("applying"))
+  render()
+  local name = state.selected
+  call(`apply {shellQuote(name)} --type {TYPE_ARG[kind]}`, function(result, err)
+    if result == nil then
+      fail(err)
+      return
+    end
+    state.failedLayers = type(result.failed) == "table" and result.failed or {}
+    busy = false
+    local failed = {}
+    for _, layer in ipairs(sortedKeys(state.failedLayers)) do
+      table.insert(failed, layerName(layer))
+    end
+    if #failed > 0 then
+      local tone = (not result.ok or state.failedLayers.gsettings ~= nil) and "error" or "tertiary"
+      if not result.ok and kind == "cursors" then
+        setStatus(tr("apply_cursor_failed"), "error")
+      else
+        local prefix = result.ok and tr("applied_partly") or tr("apply_failed")
+        setStatus(`{prefix} {table.concat(failed, ", ")}`, tone)
+      end
+    elseif result.relogin then
+      setStatus(`{tr("now_using")} {name} · {tr("relogin_hint")}`, "primary")
+    else
+      setStatus(`{tr("now_using")} {name}`, "primary")
+    end
+    aurora.notify(tr("title"), `{tr("now_using")} {name}`)
+    call(`current --type {TYPE_ARG[kind]}`, function(cur)
+      state.current = cur or state.current
+      render()
+    end)
+  end)
+end
+
 function onUse()
-  if busy or selected == "" then
+  if busy then
+    return
+  end
+  if contentType ~= "icons" then
+    onUseOther()
+    return
+  end
+  if selected == "" then
     return
   end
   busy = true
@@ -874,7 +1400,9 @@ function onUse()
       local done = color ~= nil and `{tr("now_using")} {name}, {color} {tr("folders_word")}`
         or `{tr("now_using")} {name}`
       if #failed > 0 then
-        setStatus(`{tr("applied_partly")} {table.concat(failed, ", ")}`, "tertiary")
+        local tone = (not result.ok or failedLayers.gsettings ~= nil) and "error" or "tertiary"
+        local prefix = result.ok and tr("applied_partly") or tr("apply_failed")
+        setStatus(`{prefix} {table.concat(failed, ", ")}`, tone)
       else
         setStatus(done, "primary")
       end
@@ -905,6 +1433,21 @@ function onRemove(name)
     return
   end
   busy = true
+  if contentType ~= "icons" then
+    local kind = contentType
+    local state = others[kind]
+    state.pendingRemove = ""
+    call(`remove {shellQuote(name)} --type {TYPE_ARG[kind]}`, function(result, err)
+      if result == nil then
+        fail(err)
+        return
+      end
+      local removed = type(result.removed) == "table" and result.removed or { name }
+      setStatus(`{tr("removed")} {table.concat(removed, ", ")}`, "primary")
+      loadOthers(kind)
+    end)
+    return
+  end
   pendingRemove = ""
   call(`remove {shellQuote(name)}`, function(result, err)
     if result == nil then
@@ -926,6 +1469,24 @@ function onReset()
     return
   end
   busy = true
+  if contentType ~= "icons" then
+    local kind = contentType
+    local state = others[kind]
+    state.pendingReset = false
+    setStatus(tr("resetting"))
+    render()
+    call(`uninstall --type {TYPE_ARG[kind]}`, function(result, err)
+      if result == nil then
+        fail(err)
+        return
+      end
+      state.failedLayers = {}
+      setStatus(tr("reset_done_generic"), "primary")
+      aurora.notify(tr("title"), tr("reset_done_generic"))
+      loadOthers(kind)
+    end)
+    return
+  end
   pendingReset = false
   pendingColor = {}
   setStatus(tr("resetting"))
@@ -947,52 +1508,62 @@ end
 -- ── get more handlers ───────────────────────────────────────────────────────
 
 function onQueryChange(value)
-  query = value
+  browseState().query = value
 end
 
 function onSortChange(index, _text)
-  sortIndex = tonumber(index) or 0
-  page = 0
+  local state = browseState()
+  state.sortIndex = tonumber(index) or 0
+  state.page = 0
   onSearch()
 end
 
 function onSearch(value)
+  local kind = contentType
+  local state = browse[kind]
   if type(value) == "string" then
-    query = value
+    state.query = value
   end
   busy = true
-  expanded = ""
-  results = results or {}
+  state.expanded = ""
+  state.results = state.results or {}
+  -- An older answer for the same tab is dropped when a newer search wins.
+  state.seq = (state.seq or 0) + 1
+  local seq = state.seq
   setStatus(tr("searching"))
   render()
-  local args = `browse --sort {SORTS[sortIndex + 1]} --page {page}`
-  if trim(query) ~= "" then
-    args ..= ` --query {shellQuote(trim(query))}`
+  local args = `browse --type {TYPE_ARG[kind]} --sort {SORTS[state.sortIndex + 1]} --page {state.page}`
+  if trim(state.query) ~= "" then
+    args ..= ` --query {shellQuote(trim(state.query))}`
   end
   call(args, function(result, err)
+    if seq ~= state.seq then
+      return
+    end
     busy = false
     if result == nil then
-      results = {}
+      state.results = {}
       setStatus(err, "error")
       render()
       return
     end
-    results, total = result.items or {}, result.total or 0
+    state.results, state.total = result.items or {}, result.total or 0
     setStatus("")
-    for _, item in ipairs(results) do
-      loadPreview(item)
+    for _, item in ipairs(state.results) do
+      loadPreview(item, kind)
     end
     render()
   end)
 end
 
 function onPrevPage()
-  page = math.max(0, page - 1)
+  local state = browseState()
+  state.page = math.max(0, state.page - 1)
   onSearch()
 end
 
 function onNextPage()
-  page += 1
+  browseState().page += 1
   onSearch()
 end
 
@@ -1003,15 +1574,16 @@ function onFetch(item, file)
   if fetching ~= nil or data == nil then
     return
   end
+  local kind = contentType
   fetchSeq += 1
   local state = `{data}/fetch-{fetchSeq}.json`
-  fetching = { state = state, name = file.name, info = { state = "starting" } }
+  fetching = { state = state, name = file.name, kind = kind, info = { state = "starting" } }
   -- A panel's update() only runs on ticks it asks for; setUpdateInterval is
   -- the bar's, and with it this poll never ran and the panel sat on
   -- "Downloading" while the theme had long been installed.
   panel.setWantsSecondTicks(true)
   aurora.runAsync(`{engine()} fetch {shellQuote(item.id)} {file.index}`
-    .. ` --state {shellQuote(state)} > /dev/null 2>&1`)
+    .. ` --type {TYPE_ARG[kind]} --state {shellQuote(state)} > /dev/null 2>&1`)
   render()
 end
 
@@ -1028,6 +1600,7 @@ function update()
     render()
     return
   end
+  local kind = fetching.kind or "icons"
   aurora.removeFile(fetching.state)
   fetching = nil
   panel.setWantsSecondTicks(false)
@@ -1036,11 +1609,69 @@ function update()
     fail(tostring(result.error or tr("error")))
     return
   end
+  if type(result.conflicts) == "table" and #result.conflicts > 0 and result.archive ~= nil then
+    pendingConflict = { kind = kind, names = result.conflicts, archive = result.archive }
+    setStatus("")
+    render()
+    return
+  end
   local names = table.concat(result.installed or {}, ", ")
+  local action = kind == "icons" and tr("use") or tr("apply")
   aurora.notify(tr("title"), `{tr("installed")} {names}`)
-  setStatus(`{tr("installed")} {names}`, "primary")
-  specimens, folderInfo = {}, {}
-  selected = (result.installed or {})[1] or selected
-  view = "installed"
-  loadThemes(true)
+  setStatus(`{tr("installed")} {names}: {string.gsub(tr("installed_hint"), "{action}", action)}`,
+            "primary")
+  if kind == "icons" then
+    specimens, folderInfo = {}, {}
+    selected = (result.installed or {})[1] or selected
+  elseif (result.installed or {})[1] ~= nil then
+    others[kind].selected = result.installed[1]
+  end
+  showInstalled(kind)
+  refreshKind(kind)
+end
+
+-- ── conflict resolution ────────────────────────────────────────────────────
+
+local function resolveConflict(mode)
+  local conflict = pendingConflict
+  if conflict == nil or busy then
+    return
+  end
+  pendingConflict = nil
+  busy = true
+  setStatus(tr("installing"))
+  render()
+  local args
+  if conflict.archive ~= nil then
+    args = `install {shellQuote(conflict.archive)} --type {TYPE_ARG[conflict.kind]} --archive --{mode}`
+  else
+    args = `install {shellQuote(conflict.source)} --type {TYPE_ARG[conflict.kind]} --{mode}`
+  end
+  call(args, function(result, err)
+    if result == nil then
+      fail(err)
+      return
+    end
+    result.source = conflict.source
+    if conflict.archive ~= nil then
+      aurora.removeFile(conflict.archive)
+    end
+    installDone(conflict.kind, result)
+  end)
+end
+
+function onConflictOverwrite()
+  resolveConflict("overwrite")
+end
+
+function onConflictRename()
+  resolveConflict("rename")
+end
+
+function onConflictCancel()
+  if pendingConflict ~= nil and pendingConflict.archive ~= nil then
+    aurora.removeFile(pendingConflict.archive)
+  end
+  pendingConflict = nil
+  render()
 end

@@ -1217,6 +1217,32 @@
       "vdir-path-label": "Directory Path"
     },
     "controls": {
+      "control-center-nav": {
+        "add": "Add element",
+        "add-title": "New tab",
+        "already-added": "Already in the navigation",
+        "already-added-hidden": "Already added (hidden)",
+        "choose-icon": "Choose icon",
+        "choose-tab": "Choose tab…",
+        "confirm": "Add",
+        "duplicate": "This tab is already in the navigation.",
+        "hidden-will-enable": "Hidden: it will be shown when added",
+        "home-locked": "Home is always shown",
+        "icon": "Icon",
+        "label-placeholder": "label (optional)",
+        "none-available": "All tabs are already in the navigation.",
+        "search-tab": "Search tabs…",
+        "seed-action": "Start from current navigation",
+        "seed-action-tooltip": "Save the tabs currently shown as an editable list.",
+        "seed-already": "Included in the current navigation",
+        "seed-confirm": "Create list",
+        "seed-hint": "The tabs currently shown will be saved as an editable list. You can optionally add another tab first.",
+        "seed-pick-extra": "Add another tab (optional)…",
+        "seed-title": "Start from the current navigation",
+        "tab": "Tab",
+        "unavailable": "Not available",
+        "unavailable-warning": "Feature off: the tab will show as unavailable"
+      },
       "keybind": {
         "add": "Click to add keybind",
         "recording-placeholder": "Press a key combination…",
@@ -1666,7 +1692,8 @@
         "rename-effects": "Rename",
         "reset-effects": "Reset effects",
         "save": "Save current",
-        "save-effects": "Save effects preset"
+        "save-effects": "Save effects preset",
+        "delete": "Delete"
       },
       "backups": {
         "create": "Back up now",
@@ -1705,7 +1732,10 @@
         "imported": "Preset imported",
         "preview-body": "Version {version} · schema {schema}\nSections: {sections}",
         "preview-title": "Preset: {name}",
-        "sections": "Sections: {sections}"
+        "sections": "Sections: {sections}",
+        "badge-bundled": "Bundled",
+        "badge-local": "Local",
+        "deleted": "Preset deleted"
       },
       "save-dialog": {
         "action": "Save",
@@ -1949,7 +1979,7 @@
         "nav-position": {
           "left": "Left",
           "right": "Right",
-          "top": "Top (below Home)",
+          "top": "Top",
           "bottom": "Bottom"
         }
       },
@@ -2203,6 +2233,11 @@
           "label": "Position"
         }
       },
+      "core": {
+        "desc": "Aurora built-in plugins. They are enabled by default and can be toggled or configured here, but are not shown in Complements.",
+        "empty": "No Aurora plugins available.",
+        "title": "Aurora Plugins"
+      },
       "plugins": {
         "configure": "Configure",
         "delete": "Delete",
@@ -2230,6 +2265,7 @@
         "add-title": "Add Plugin Source",
         "auto-update": "Auto-Update Plugins",
         "auto-update-desc": "Check enabled sources for new versions in the background and keep installed plugins current",
+        "compatibility-note": "Only sources compatible with Aurora plugins are supported. Official/community sources are optional and off by default.",
         "edit": "Edit source",
         "edit-title": "Edit plugin source",
         "empty": "No sources configured.",

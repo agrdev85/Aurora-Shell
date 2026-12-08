@@ -153,7 +153,7 @@
       }
     },
     {
-      "name": "Offline Ros\u00e9 Pine",
+      "name": "Offline Rosé Pine",
       "md5": "1cb4f9c3607f5f6bfec0275b53b04694",
       "base": "Offline built-in",
       "dark": {
@@ -188,6 +188,82 @@
         "tertiary": "#587539",
         "error": "#f52a65",
         "surface": "#e1e2e7"
+      }
+    },
+    {
+      "name": "Offline Aurora Boreal",
+      "md5": "52e384e0d2d5ae386266dbbe2c956f52",
+      "base": "Offline built-in",
+      "dark": {
+        "primary": "#7CF5C4",
+        "secondary": "#8FB8FF",
+        "tertiary": "#C3A6FF",
+        "error": "#FF7A9C",
+        "surface": "#0B1026"
+      },
+      "light": {
+        "primary": "#1F7A5C",
+        "secondary": "#3F6DB5",
+        "tertiary": "#7A5BC4",
+        "error": "#B23A5A",
+        "surface": "#E8F1F5"
+      }
+    },
+    {
+      "name": "Offline Tokyo Neon",
+      "md5": "d3edb84b589e813bb3d9e7fcfa1fea85",
+      "base": "Offline built-in",
+      "dark": {
+        "primary": "#82AAFF",
+        "secondary": "#FF79C6",
+        "tertiary": "#7DF9FF",
+        "error": "#FF5D7A",
+        "surface": "#101322"
+      },
+      "light": {
+        "primary": "#2E7DE9",
+        "secondary": "#C026A3",
+        "tertiary": "#0086A8",
+        "error": "#D91E4A",
+        "surface": "#E6F0FF"
+      }
+    },
+    {
+      "name": "Offline Gruvbox Ember",
+      "md5": "037dd25a30bb8be9a15dde47ba00aefd",
+      "base": "Offline built-in",
+      "dark": {
+        "primary": "#FABD2F",
+        "secondary": "#FE8019",
+        "tertiary": "#83A598",
+        "error": "#FB4934",
+        "surface": "#1D1B16"
+      },
+      "light": {
+        "primary": "#B57614",
+        "secondary": "#AF3A03",
+        "tertiary": "#427B58",
+        "error": "#9D0006",
+        "surface": "#FBF1C7"
+      }
+    },
+    {
+      "name": "Offline Eldritch Abyss",
+      "md5": "d7ba5ef7d7efa27ced41ff9d9eda0924",
+      "base": "Offline built-in",
+      "dark": {
+        "primary": "#37F499",
+        "secondary": "#04D1F9",
+        "tertiary": "#A48CF2",
+        "error": "#F16C75",
+        "surface": "#10121C"
+      },
+      "light": {
+        "primary": "#0A8F5B",
+        "secondary": "#037A99",
+        "tertiary": "#6A4FD1",
+        "error": "#B03A4A",
+        "surface": "#EDF7F5"
       }
     }
   ]

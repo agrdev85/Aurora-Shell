@@ -66,6 +66,10 @@ void ActiveWindowWidget::create() {
     m_iconColorizeRefreshPending = true;
     requestUpdate();
   });
+  m_paletteConn = paletteChanged().connect([this] {
+    m_iconColorizeRefreshPending = true;
+    requestUpdate();
+  });
 
   setRoot(std::move(rootNode));
 }

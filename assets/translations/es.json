@@ -1059,6 +1059,32 @@
       "vdir-path-label": "Ruta del directorio"
     },
     "controls": {
+      "control-center-nav": {
+        "add": "Añadir elemento",
+        "add-title": "Nueva pestaña",
+        "already-added": "Ya está en la navegación",
+        "already-added-hidden": "Ya añadida (oculta)",
+        "choose-icon": "Elegir icono",
+        "choose-tab": "Elegir pestaña…",
+        "confirm": "Añadir",
+        "duplicate": "Esta pestaña ya está en la navegación.",
+        "hidden-will-enable": "Oculta: se mostrará al añadirla",
+        "home-locked": "Inicio siempre visible",
+        "icon": "Icono",
+        "label-placeholder": "etiqueta (opcional)",
+        "none-available": "Todas las pestañas ya están en la navegación.",
+        "search-tab": "Buscar pestañas…",
+        "seed-action": "Partir de la navegación actual",
+        "seed-action-tooltip": "Guarda las pestañas visibles actuales como una lista editable.",
+        "seed-already": "Incluida en la navegación actual",
+        "seed-confirm": "Crear lista",
+        "seed-hint": "Las pestañas visibles actuales se guardarán como una lista editable. Si quieres, añade antes otra pestaña.",
+        "seed-pick-extra": "Añadir otra pestaña (opcional)…",
+        "seed-title": "Partir de la navegación actual",
+        "tab": "Pestaña",
+        "unavailable": "No disponible",
+        "unavailable-warning": "Función desactivada: la pestaña se mostrará como no disponible"
+      },
       "keybind": {
         "add": "Clic para añadir una combinación",
         "recording-placeholder": "Presiona una combinación de teclas…",
@@ -1683,7 +1709,7 @@
         "nav-position": {
           "left": "Izquierda",
           "right": "Derecha",
-          "top": "Arriba (abajo de Inicio)",
+          "top": "Arriba",
           "bottom": "Abajo"
         }
       },
@@ -1862,6 +1888,11 @@
           "label": "Posición"
         }
       },
+      "core": {
+        "desc": "Plugins integrados de Aurora. Están activados por defecto y se pueden activar/desactivar o configurar aquí, pero no se muestran en Complementos.",
+        "empty": "No hay plugins de Aurora disponibles.",
+        "title": "Plugins de Aurora"
+      },
       "plugins": {
         "configure": "Configurar",
         "delete": "Eliminar",
@@ -1889,6 +1920,7 @@
         "add-title": "Añadir fuente de complemento",
         "auto-update": "Auto-actualizar plugins",
         "auto-update-desc": "Comprobar si hay nuevas versiones en las fuentes habilitadas en segundo plano y mantener actualizados los complementos instalados",
+        "compatibility-note": "Solo se admiten fuentes compatibles con plugins de Aurora. Las fuentes oficial/comunidad son opcionales y están desactivadas por defecto.",
         "edit": "Editar fuente",
         "edit-title": "Editar fuente del complemento",
         "empty": "No hay fuentes configuradas.",
@@ -5247,6 +5279,86 @@
       "confirm": "Confirm restore",
       "error": "Restore failed",
       "done": "Backup restored"
+    },
+    "presets": {
+      "actions": {
+        "apply": "Apply",
+        "delete-effects": "Delete",
+        "export": "Export bundle",
+        "import": "Import bundle",
+        "import-file": "Import preset",
+        "manage": "Manage",
+        "preview": "Preview",
+        "rename-effects": "Rename",
+        "reset-effects": "Reset effects",
+        "save": "Save current",
+        "save-effects": "Save effects preset",
+        "delete": "Eliminar"
+      },
+      "backups": {
+        "create": "Back up now",
+        "created": "Backup created",
+        "description": "Create a manual snapshot of your configuration files and restore it later.",
+        "empty": "No backups yet.",
+        "error": "Backup failed",
+        "restore": "Restore backup",
+        "summary": "{count} files in {path}"
+      },
+      "bars": {
+        "description": "Bars included in the active configuration.",
+        "disabled": "disabled",
+        "empty": "No bars configured.",
+        "enabled": "enabled",
+        "entry": "{position} · {state}"
+      },
+      "description": "Save, apply, and share complete shell configurations.",
+      "effects": {
+        "active": "Active",
+        "builtin": "Built-in",
+        "custom": "Custom",
+        "description": "Effect presets control glow, glass, borders, and motion.",
+        "empty": "No effect presets found."
+      },
+      "hero": {
+        "none": "No preset applied",
+        "subtitle": "Bundles group theme, bar, effects, and shell settings into one file."
+      },
+      "library": {
+        "applied": "Preset applied",
+        "empty": "No presets yet. Save your current configuration to create one.",
+        "error": "Preset operation failed",
+        "exported": "Bundle exported",
+        "fallback-description": "Complete shell preset",
+        "imported": "Preset imported",
+        "preview-body": "Version {version} · schema {schema}\nSections: {sections}",
+        "preview-title": "Preset: {name}",
+        "sections": "Sections: {sections}",
+        "badge-bundled": "Incluido",
+        "badge-local": "Local",
+        "deleted": "Preset eliminado"
+      },
+      "save-dialog": {
+        "action": "Save",
+        "description": "Save the current configuration as a reusable bundle in your preset library.",
+        "done": "Preset saved",
+        "invalid": "Could not save the preset with that name.",
+        "placeholder": "Preset name",
+        "title": "Save preset"
+      },
+      "tabs": {
+        "backups": "Backups",
+        "bars": "Bars",
+        "effects": "Effects",
+        "library": "Library",
+        "themes": "Themes"
+      },
+      "themes": {
+        "active": "Active theme: {name}",
+        "description": "Import or export a standalone theme.toml with palette and effect overrides.",
+        "export": "Export theme.toml",
+        "import": "Import theme.toml",
+        "unknown": "Unknown"
+      }
     }
   },
   "settings.schema.control_center.calendar.show_events_card.description": "Show upcoming events card in Control Center calendar tab.",

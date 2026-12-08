@@ -333,4 +333,5 @@ private:
   std::uint64_t m_desktopEntriesVersion = 0;
   IconResolver m_iconResolver;
   Signal<>::ScopedConnection m_appIconColorizeConn;
+  Signal<>::ScopedConnection m_paletteConn;
 };

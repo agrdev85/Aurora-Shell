@@ -220,7 +220,10 @@ namespace settings {
     }
 
     std::unique_ptr<Flex>
-    pluginRow(const scripting::PluginStatus& plugin, const SettingsPluginsContext& ctx, float scale) {
+    pluginRow(
+        const scripting::PluginStatus& plugin, const SettingsPluginsContext& ctx, float scale,
+        bool showSourceBadge = true, bool allowRemove = true
+    ) {
       auto row = ui::row({.align = FlexAlign::Center, .gap = Style::spaceSm * scale, .fillWidth = true});
       Flex* r = row.get();
       const bool enabled = pluginEnabled(plugin, ctx);
@@ -241,12 +244,14 @@ namespace settings {
       title->addChild(
           makeLabel(pluginDisplayName(plugin), Style::fontSizeBody * scale, ColorRole::OnSurface, FontWeight::Medium)
       );
-      if (plugin.source == "official") {
-        title->addChild(makeRoleBadge(i18n::tr("settings.badges.official"), ColorRole::Primary, scale));
-      } else if (plugin.source == "community") {
-        title->addChild(makeRoleBadge(i18n::tr("settings.badges.community"), ColorRole::Secondary, scale));
-      } else if (!plugin.source.empty()) {
-        title->addChild(makeRoleBadge(pluginSourceDisplayName(plugin.source), ColorRole::Tertiary, scale));
+      if (showSourceBadge) {
+        if (plugin.source == "official") {
+          title->addChild(makeRoleBadge(i18n::tr("settings.badges.official"), ColorRole::Primary, scale));
+        } else if (plugin.source == "community") {
+          title->addChild(makeRoleBadge(i18n::tr("settings.badges.community"), ColorRole::Secondary, scale));
+        } else if (!plugin.source.empty()) {
+          title->addChild(makeRoleBadge(pluginSourceDisplayName(plugin.source), ColorRole::Tertiary, scale));
+        }
       }
       title->addChild(makeLabel("v" + version, Style::fontSizeCaption * scale, ColorRole::OnSurfaceVariant));
       if (!plugin.compatible) {
@@ -324,7 +329,7 @@ namespace settings {
         );
       }
 
-      const bool removable = ctx.onRemove
+      const bool removable = allowRemove && ctx.onRemove
           && plugin.source != "local"
           && !std::ranges::any_of(ctx.sources, [&](const PluginSourceConfig& s) {
                                return s.name == plugin.source && s.kind == PluginSourceKind::Path;
@@ -718,10 +723,12 @@ namespace settings {
     }
 
     const std::string sourcesTitle = i18n::tr("settings.plugins.sources.title");
+    const std::string coreTitle = i18n::tr("settings.plugins.core.title");
     const std::string pluginsTitle = i18n::tr("settings.plugins.plugins.title");
     auto [pageIt, fresh] = ctx.expandedGroupsByPage.try_emplace("plugins");
     if (fresh) {
       pageIt->second.insert("plugins");
+      pageIt->second.insert("core");
       if (ctx.expandAllGroups) {
         pageIt->second.insert("sources");
       }
@@ -729,6 +736,7 @@ namespace settings {
     auto& expandedGroups = pageIt->second;
 
     Button* sourcesPill = nullptr;
+    Button* corePill = nullptr;
     Button* pluginsPill = nullptr;
     if (ctx.groupJumpRow != nullptr && !ctx.searchActive) {
       ctx.groupJumpRow->addChild(
@@ -737,6 +745,16 @@ namespace settings {
               .text = sourcesTitle,
               .fontSize = Style::fontSizeCaption * scale,
               .variant = expandedGroups.contains("sources") ? ButtonVariant::Primary : ButtonVariant::Default,
+              .styleRadius = Style::radiusMd,
+              .styleRadiusScale = scale,
+          })
+      );
+      ctx.groupJumpRow->addChild(
+          ui::button({
+              .out = &corePill,
+              .text = coreTitle,
+              .fontSize = Style::fontSizeCaption * scale,
+              .variant = expandedGroups.contains("core") ? ButtonVariant::Primary : ButtonVariant::Default,
               .styleRadius = Style::radiusMd,
               .styleRadiusScale = scale,
           })
@@ -796,11 +814,17 @@ namespace settings {
       sourcesBody->addChild(makeLabel(
           i18n::tr("settings.plugins.sources.empty"), Style::fontSizeCaption * scale, ColorRole::OnSurfaceVariant
       ));
-    } else if (ctx.sources.size() > 1) {
+    } else {
       sourcesBody->addChild(makeLabel(
-          i18n::tr("settings.plugins.sources.precedence-hint"), Style::fontSizeCaption * scale,
+          i18n::tr("settings.plugins.sources.compatibility-note"), Style::fontSizeCaption * scale,
           ColorRole::OnSurfaceVariant
       ));
+      if (ctx.sources.size() > 1) {
+        sourcesBody->addChild(makeLabel(
+            i18n::tr("settings.plugins.sources.precedence-hint"), Style::fontSizeCaption * scale,
+            ColorRole::OnSurfaceVariant
+        ));
+      }
     }
     // Render in config order so the list mirrors the file. Precedence is last-wins
     // (the same cascade as the rest of the config), so a source lower in the list
@@ -846,6 +870,41 @@ namespace settings {
           })
       );
       sourcesBody->addChild(std::move(autoRow));
+    }
+
+    // ── Core Aurora plugins (configurable, not in Complements store) ────
+    Flex* coreBody = addSettingsGroupCard(
+        SettingsGroupCardProps{
+            .parent = *section,
+            .group = "core",
+            .title = coreTitle,
+            .scale = scale,
+            .expandedGroups = expandedGroups,
+            .pill = corePill,
+            .scrollToTop = ctx.scrollContentToTop,
+        }
+    );
+    coreBody->addChild(makeLabel(
+        i18n::tr("settings.plugins.core.desc"), Style::fontSizeCaption * scale, ColorRole::OnSurfaceVariant
+    ));
+    std::vector<scripting::PluginStatus> corePlugins = ctx.corePlugins;
+    std::ranges::sort(corePlugins, [&](const auto& a, const auto& b) {
+      const std::string_view aName = pluginDisplayName(a);
+      const std::string_view bName = pluginDisplayName(b);
+      if (!StringUtils::equalsInsensitive(aName, bName)) {
+        return std::ranges::lexicographical_compare(aName, bName, [](char x, char y) {
+          return std::tolower(static_cast<unsigned char>(x)) < std::tolower(static_cast<unsigned char>(y));
+        });
+      }
+      return a.id < b.id;
+    });
+    if (corePlugins.empty()) {
+      coreBody->addChild(makeLabel(
+          i18n::tr("settings.plugins.core.empty"), Style::fontSizeCaption * scale, ColorRole::OnSurfaceVariant
+      ));
+    }
+    for (const auto& plugin : corePlugins) {
+      coreBody->addChild(pluginRow(plugin, ctx, scale, /*showSourceBadge=*/false, /*allowRemove=*/false));
     }
 
     // ── Plugins ──────────────────────────────────────────────────────────

@@ -335,24 +335,6 @@ void SettingsWindow::openActionsMenu() {
         }
         DeferredCall::callLater([this] { saveSupportReport(); });
         break;
-      case kActionExportConfig:
-        if (m_actionsMenuPopup != nullptr) {
-          m_actionsMenuPopup->close();
-        }
-        DeferredCall::callLater([this] { openConfigExportDialog(); });
-        break;
-      case kActionImportPreset:
-        if (m_actionsMenuPopup != nullptr) {
-          m_actionsMenuPopup->close();
-        }
-        DeferredCall::callLater([this] { openImportConfigDialog(); });
-        break;
-      case kActionRestoreConfig:
-        if (m_actionsMenuPopup != nullptr) {
-          m_actionsMenuPopup->close();
-        }
-        DeferredCall::callLater([this] { openRestoreConfigDialog(); });
-        break;
       default:
         break;
       }
@@ -364,30 +346,9 @@ void SettingsWindow::openActionsMenu() {
 
   std::vector<ContextMenuControlEntry> entries;
   entries.push_back(
-      {.id = kActionExportConfig,
-       .label = i18n::tr("settings.window.export-config"),
-       .enabled = true,
-       .glyph = "save"}
-  );
-  entries.push_back(
-      {.id = kActionImportPreset,
-       .label = i18n::tr("settings.window.import-config"),
-       .enabled = true,
-       .glyph = "upload"}
-  );
-  entries.push_back(
-      {.id = kActionRestoreConfig,
-       .label = i18n::tr("settings.schema.system.presets.restore"),
-       .enabled = true,
-       .separator = true,
-       .glyph = "restore",
-       .destructive = true}
-  );
-  entries.push_back(
       {.id = kActionSupportReport,
        .label = i18n::tr("settings.window.support-report"),
        .enabled = true,
-       .separator = true,
        .glyph = "info"}
   );
 
@@ -479,7 +440,8 @@ void SettingsWindow::openImportConfigDialog() {
 
     const auto configDir = std::filesystem::path(m_config->configDirPath());
     if (isPreset) {
-      auto result = aurora::config::PresetManager::importPreset(configDir, path);
+      const auto stateDir = std::filesystem::path(m_config->settingsTomlPath()).parent_path();
+      auto result = aurora::config::PresetManager::importPreset(configDir, path, stateDir);
       if (!result.ok) {
         notify::error("Aurora", i18n::tr("settings.window.import-config-error"), result.message);
         return;
@@ -615,8 +577,8 @@ void SettingsWindow::openPresetSaveDialog() {
         return;
       }
       const auto configDir = std::filesystem::path(m_config->configDirPath());
-      const auto stateDir = std::filesystem::path(m_config->settingsTomlPath()).parent_path();
-      const auto result = aurora::config::PresetManager::saveBundleFromCurrent(configDir, stateDir, name);
+      const auto settingsPath = std::filesystem::path(m_config->settingsTomlPath());
+      const auto result = aurora::config::PresetManager::saveBundleFromCurrent(configDir, settingsPath, name);
       if (!result.ok) {
         if (m_editorSheetModal != nullptr) {
           m_editorSheetModal->setStatusMessage(i18n::tr("settings.presets.save-dialog.invalid"), true);
@@ -793,7 +755,7 @@ void SettingsWindow::openSearchPickerPopup(settings::SearchPickerOpenRequest req
             .label = opt.label,
             .description = opt.description,
             .group = opt.group,
-            .enabled = true,
+            .enabled = opt.enabled,
             .icon = opt.icon,
             .preview = opt.preview,
             .previewImage = opt.previewImage,
@@ -3375,7 +3337,7 @@ void SettingsWindow::openThemeExportDialog() {
   if (m_surface == nullptr || m_config == nullptr) return;
   FileDialogOptions options;
   options.mode = FileDialogMode::Save;
-  options.title = tr("settings.schema.panels.control-center-theme-export.title");
+  options.title = i18n::tr("settings.schema.panels.control-center-theme-export.title");
   options.defaultFilename = "aurora-theme.toml";
   options.extensions = {".toml"};
   const bool opened = FileDialog::open(std::move(options), [this](std::optional<std::filesystem::path> picked) {
@@ -3461,17 +3423,17 @@ void SettingsWindow::openThemeExportDialog() {
     std::error_code ec;
     std::filesystem::create_directories(picked->parent_path(), ec);
     if (!writeTextFileAtomic(*picked, ss.str())) {
-      m_statusMessage = tr("settings.schema.panels.control-center-theme-export.error");
+      m_statusMessage = i18n::tr("settings.schema.panels.control-center-theme-export.error");
       m_statusIsError = true;
       requestSceneRebuild();
       return;
     }
-    m_statusMessage = tr("settings.schema.panels.control-center-theme-export.success");
+    m_statusMessage = i18n::tr("settings.schema.panels.control-center-theme-export.success");
     m_statusIsError = false;
     requestSceneRebuild();
   });
   if (!opened) {
-    m_statusMessage = tr("settings.schema.panels.control-center-theme-export.error");
+    m_statusMessage = i18n::tr("settings.schema.panels.control-center-theme-export.error");
     m_statusIsError = true;
     requestSceneRebuild();
   }
@@ -3481,14 +3443,14 @@ void SettingsWindow::openThemeImportDialog() {
   if (m_config == nullptr) return;
   FileDialogOptions options;
   options.mode = FileDialogMode::Open;
-  options.title = tr("settings.schema.panels.control-center-theme-import.title");
+  options.title = i18n::tr("settings.schema.panels.control-center-theme-import.title");
   options.extensions = {".toml"};
   const bool opened = FileDialog::open(std::move(options), [this](std::optional<std::filesystem::path> picked) {
     if (!picked.has_value() || m_config == nullptr) return;
     toml::table imported;
     try { imported = toml::parse_file(picked->string()); }
     catch (const toml::parse_error& e) {
-      notify::error("Aurora", tr("settings.schema.panels.control-center-theme-import.error"), e.what());
+      notify::error("Aurora", i18n::tr("settings.schema.panels.control-center-theme-import.error"), e.what());
       return;
     }
     const auto configDir = m_config->configDirPath();
@@ -3500,7 +3462,7 @@ void SettingsWindow::openThemeImportDialog() {
     if (std::filesystem::exists(themePath, ec)) std::filesystem::copy_file(themePath, backupPath, std::filesystem::copy_options::overwrite_existing, ec);
     std::ostringstream ss; ss << imported;
     if (!writeTextFileAtomic(themePath, ss.str())) {
-      notify::error("Aurora", tr("settings.schema.panels.control-center-theme-import.error"), themePath.string());
+      notify::error("Aurora", i18n::tr("settings.schema.panels.control-center-theme-import.error"), themePath.string());
       return;
     }
     // Clear covered keys in settings.toml so imported theme is effective after restart.
@@ -3522,12 +3484,12 @@ void SettingsWindow::openThemeImportDialog() {
     }
     bool changed = false;
     m_config->clearOverrides(clear, &changed);
-    m_statusMessage = tr("settings.schema.panels.control-center-theme-import.success");
+    m_statusMessage = i18n::tr("settings.schema.panels.control-center-theme-import.success");
     m_statusIsError = false;
     requestSceneRebuild();
   });
   if (!opened) {
-    m_statusMessage = tr("settings.schema.panels.control-center-theme-import.error");
+    m_statusMessage = i18n::tr("settings.schema.panels.control-center-theme-import.error");
     m_statusIsError = true;
     requestSceneRebuild();
   }

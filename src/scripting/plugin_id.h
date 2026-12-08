@@ -9,10 +9,16 @@ namespace scripting {
 
   inline constexpr std::string_view kKeybindCheatsheetPluginId = "kenn/keybind-cheatsheet";
   inline constexpr std::string_view kThemeSwitcherPluginId = "theblackdon/theme-switcher";
+  inline constexpr std::string_view kIconsPluginId = "vn1k/icons";
 
-  inline bool isBuiltinPluginId(std::string_view id) {
-    return id == kKeybindCheatsheetPluginId || id == kThemeSwitcherPluginId;
+  // Core Aurora plugins: shipped/managed by Aurora, configurable from Settings,
+  // but not shown in the Complements store list. They start enabled by default
+  // and can be toggled by the user (not force-enabled).
+  inline bool isCorePluginId(std::string_view id) {
+    return id == kKeybindCheatsheetPluginId || id == kThemeSwitcherPluginId || id == kIconsPluginId;
   }
+
+  inline bool isBuiltinPluginId(std::string_view id) { return isCorePluginId(id); }
 
   inline bool isValidPluginIdSegment(std::string_view segment) {
     if (segment.empty()) {

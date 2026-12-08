@@ -123,6 +123,8 @@ namespace scripting {
     // only) or LocalOnly (safe on the main thread, e.g. the IPC handler).
     std::vector<PluginStatus> list(CatalogAccess access) const;
     std::vector<PluginStatus> list(const PluginsConfig& plugins, CatalogAccess access) const;
+    // Core Aurora plugins (managed in Settings, hidden from Complements store).
+    std::vector<PluginStatus> listCore(const PluginsConfig& plugins, CatalogAccess access) const;
 
     // Throttled `git fetch` of the enabled git sources in `plugins`, so the settings
     // browser / store show newly published plugins on open without waiting for the

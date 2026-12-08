@@ -1223,6 +1223,8 @@ void SettingsWindow::rebuildSettingsContent() {
           .stateDir = m_config != nullptr
               ? std::filesystem::path(m_config->settingsTomlPath()).parent_path()
               : std::filesystem::path{},
+          .settingsPath = m_config != nullptr ? std::filesystem::path(m_config->settingsTomlPath())
+                                              : std::filesystem::path{},
           .activeTab = m_presetsTab,
           .selectTab =
               [this](std::size_t index) {
@@ -1322,6 +1324,7 @@ void SettingsWindow::rebuildSettingsContent() {
                   m_pluginSearchDebounceTimer.start(kSearchDebounceInterval, [this] { requestContentRebuild(); });
                 },
             .plugins = m_pluginList,
+            .corePlugins = m_pluginCoreList,
             .sources = cfg.plugins.sources,
             .searchActive = !m_searchQuery.empty(),
             .pageTitleRow = m_pageTitleRow,

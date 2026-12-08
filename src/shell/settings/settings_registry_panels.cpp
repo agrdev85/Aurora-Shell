@@ -2,7 +2,6 @@
 #include "config/schema/ranges.h"
 #include "i18n/i18n.h"
 #include "shell/app_icon_colorization_settings.h"
-#include "shell/control_center/control_center_panel.h"
 #include "shell/control_center/shortcut_registry.h"
 #include "shell/settings/settings_registry.h"
 #include "shell/settings/settings_registry_common.h"
@@ -182,36 +181,6 @@ namespace settings::registry {
           SettingsSection::ControlCenter, "layout", tr("settings.schema.panels.control-center-width.label"),
           tr("settings.schema.panels.control-center-width.description"), {"control_center", "width"}, std::move(width),
           "size dimension wide narrow"
-      ));
-    }
-    entries.push_back(makeEntry(
-        SettingsSection::ControlCenter, "navigation", tr("settings.schema.panels.control-center-sidebar.label"),
-        tr("settings.schema.panels.control-center-sidebar.description"), {"control_center", "sidebar"},
-        asSegmented(enumSelect(kControlCenterSidebarModes, cfg.controlCenter.sidebarMode)),
-        "full compact none sidebar icons narrow hidden"
-    ));
-    entries.push_back(makeEntry(
-        SettingsSection::ControlCenter, "navigation", tr("settings.schema.panels.control-center-sidebar-section.label"),
-        tr("settings.schema.panels.control-center-sidebar-section.description"), {"control_center", "sidebar_section"},
-        asSegmented(enumSelect(kControlCenterSidebarModes, cfg.controlCenter.sidebarSectionMode)),
-        "full compact none sidebar icons narrow hidden tab direct widget shortcut", true
-    ));
-    {
-      MultiSelectSetting tabs;
-      const auto catalog = ControlCenterPanel::hideableTabCatalog();
-      tabs.options.reserve(catalog.size());
-      tabs.selectedValues.reserve(catalog.size());
-      for (const auto& tab : catalog) {
-        tabs.options.push_back(SelectOption{std::string(tab.key), tr(tab.titleKey)});
-        if (!std::ranges::contains(cfg.controlCenter.hiddenTabs, tab.key)) {
-          tabs.selectedValues.emplace_back(tab.key);
-        }
-      }
-      tabs.persistUnselected = true;
-      entries.push_back(makeEntry(
-          SettingsSection::ControlCenter, "navigation", tr("settings.schema.panels.control-center-tabs.label"),
-          tr("settings.schema.panels.control-center-tabs.description"), {"control_center", "hidden_tabs"},
-          std::move(tabs), "tabs sections visible hide show display brightness media audio network power"
       ));
     }
     {

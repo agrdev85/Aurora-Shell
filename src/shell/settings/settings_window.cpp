@@ -985,21 +985,25 @@ void SettingsWindow::refreshPluginListIfNeeded() {
     // badges appear on open, then list against the fetched revision.
     manager->fetchStaleCatalogs(pluginsSnapshot);
     auto plugins = manager->list(pluginsSnapshot, scripting::CatalogAccess::Network);
-    DeferredCall::callLater([this, generation, aliveGuard, plugins = std::move(plugins)] mutable {
-      if (aliveGuard.expired()) {
-        return;
-      }
-      m_pluginListRefreshInFlight = false;
-      if (generation != m_pluginListRefreshGeneration) {
-        refreshPluginListIfNeeded();
-        return;
-      }
-      m_pluginList = std::move(plugins);
-      m_pluginListDirty = false;
-      if (isOpen() && m_selectedSection == "plugins") {
-        requestContentRebuild(/*refreshRegistry=*/false, /*rebuildEditorSheet=*/m_pluginStoreSheetOpen);
-      }
-    });
+    auto corePlugins = manager->listCore(pluginsSnapshot, scripting::CatalogAccess::Network);
+    DeferredCall::callLater(
+        [this, generation, aliveGuard, plugins = std::move(plugins), corePlugins = std::move(corePlugins)] mutable {
+          if (aliveGuard.expired()) {
+            return;
+          }
+          m_pluginListRefreshInFlight = false;
+          if (generation != m_pluginListRefreshGeneration) {
+            refreshPluginListIfNeeded();
+            return;
+          }
+          m_pluginList = std::move(plugins);
+          m_pluginCoreList = std::move(corePlugins);
+          m_pluginListDirty = false;
+          if (isOpen() && m_selectedSection == "plugins") {
+            requestContentRebuild(/*refreshRegistry=*/false, /*rebuildEditorSheet=*/m_pluginStoreSheetOpen);
+          }
+        }
+    );
   }).detach();
 }
 

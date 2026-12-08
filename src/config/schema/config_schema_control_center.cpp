@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 
 namespace aurora::config::schema {
 
@@ -76,6 +77,7 @@ namespace aurora::config::schema {
       }
       if (const auto* items = nav["items"].as_array()) {
         out.items.clear();
+        std::unordered_set<std::string> seenIds;
         std::size_t index = 0;
         for (const auto& node : *items) {
           const auto* sub = node.as_table();
@@ -89,7 +91,15 @@ namespace aurora::config::schema {
           item.id = StringUtils::trim(item.id);
           item.glyph = StringUtils::trim(item.glyph);
           item.label = StringUtils::trim(item.label);
-          if (!item.id.empty()) out.items.push_back(std::move(item));
+          if (item.id.empty()) continue;
+          if (!seenIds.insert(item.id).second) {
+            diag.warn(
+                joinPath(parentPath, "items") + '[' + std::to_string(index - 1) + ']',
+                "duplicate tab id \"" + item.id + "\" ignored"
+            );
+            continue;
+          }
+          out.items.push_back(std::move(item));
         }
       }
     }
@@ -144,6 +154,11 @@ namespace aurora::config::schema {
         enumField(&ControlCenterConfig::sidebarMode, "sidebar", kControlCenterSidebarModes),
         enumField(&ControlCenterConfig::sidebarSectionMode, "sidebar_section", kControlCenterSidebarModes),
         field(&ControlCenterConfig::width, "width", kControlCenterWidthRange),
+        field(&ControlCenterConfig::infoPanelWidthPercent, "info_panel_width_percent", Range<float>{40.0F, 80.0F}),
+        field(&ControlCenterConfig::showSystemRow, "show_system_row"),
+        field(&ControlCenterConfig::showBottomNav, "show_bottom_nav"),
+        field(&ControlCenterConfig::systemRowHeight, "system_row_height", Range<float>{0.0F, 240.0F}),
+        field(&ControlCenterConfig::bottomNavHeight, "bottom_nav_height", Range<float>{0.0F, 160.0F}),
         field(&ControlCenterConfig::showShortcutLabels, "show_shortcut_labels"),
         field(&ControlCenterConfig::showSessionButton, "show_session_button"),
         field(&ControlCenterConfig::showAvatarBorder, "show_avatar_border"),

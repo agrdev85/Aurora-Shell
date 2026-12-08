@@ -923,6 +923,18 @@ std::string ConfigService::buildMergedUserConfigFromSources(
   normalized.erase(aurora::config::kConfigVersionKey);
   aurora::config::LegacyConfigIssues issues;
   aurora::config::normalizeLegacyConfig(normalized, issues, &sources->sidecar);
+  if (const auto* srcWallpaper = sources->merged["wallpaper"].as_table()) {
+    if (normalized["wallpaper"].as_table() == nullptr) {
+      normalized.insert_or_assign("wallpaper", toml::table{});
+    }
+    if (auto* dstWallpaper = normalized["wallpaper"].as_table()) {
+      for (const auto* key : {"default", "last", "monitors", "monitor", "favorite"}) {
+        if (auto node = srcWallpaper->get(key)) {
+          dstWallpaper->insert_or_assign(key, *node);
+        }
+      }
+    }
+  }
   aurora::config::applyCredentialExportMode(normalized, credentials);
   return formatToml(normalized) + "\n";
 }
@@ -960,6 +972,18 @@ std::string ConfigService::buildEffectiveConfigFromSources(
     error->clear();
   }
   toml::table effective = config_export::serialize(config);
+  if (const auto* srcWallpaper = sources->merged["wallpaper"].as_table()) {
+    if (effective["wallpaper"].as_table() == nullptr) {
+      effective.insert_or_assign("wallpaper", toml::table{});
+    }
+    if (auto* dstWallpaper = effective["wallpaper"].as_table()) {
+      for (const auto* key : {"default", "last", "monitors", "monitor", "favorite"}) {
+        if (auto node = srcWallpaper->get(key)) {
+          dstWallpaper->insert_or_assign(key, *node);
+        }
+      }
+    }
+  }
   aurora::config::applyCredentialExportMode(effective, credentials);
   return formatToml(effective) + "\n";
 }
@@ -2120,7 +2144,8 @@ void ConfigService::registerIpc(IpcService& ipc) {
     if (!parts || parts->size() != 1) {
       return "error: expected <file>\n";
     }
-    auto result = aurora::config::PresetManager::importPreset(m_configDir, (*parts)[0]);
+    const std::filesystem::path stateDir = std::filesystem::path(m_overridesPath).parent_path();
+    auto result = aurora::config::PresetManager::importPreset(m_configDir, (*parts)[0], stateDir);
     if (!result.ok) return "error: " + result.message + "\n";
     forceReload();
     return "ok\n";
@@ -2131,7 +2156,8 @@ void ConfigService::registerIpc(IpcService& ipc) {
     if (!parts || parts->size() != 1) {
       return "error: expected <name>\n";
     }
-    auto result = aurora::config::PresetManager::applyPreset(m_configDir, (*parts)[0]);
+    const std::filesystem::path stateDir = std::filesystem::path(m_overridesPath).parent_path();
+    auto result = aurora::config::PresetManager::applyPreset(m_configDir, (*parts)[0], stateDir);
     if (!result.ok) return "error: " + result.message + "\n";
     bool changed = false;
     if (!clearOverridesForPreset(aurora::config::PresetManager::presetPath(m_configDir), &changed)) {
@@ -2142,7 +2168,8 @@ void ConfigService::registerIpc(IpcService& ipc) {
   });
 
   ipc.bind(aurora::cli::msg::presetReset, [this](const std::string&) -> std::string {
-    auto result = aurora::config::PresetManager::resetPreset(m_configDir);
+    const std::filesystem::path stateDir = std::filesystem::path(m_overridesPath).parent_path();
+    auto result = aurora::config::PresetManager::resetPreset(m_configDir, stateDir);
     if (!result.ok) return "error: " + result.message + "\n";
     forceReload();
     return "ok\n";

@@ -23,6 +23,12 @@ function onExit(_signal, reason)
   if reason ~= "uninstall" or copy == nil then
     return
   end
-  -- No callback: the runtime is gone before this finishes.
-  aurora.runAsync(`{shared.engine(copy)} uninstall > {shared.shellQuote(copy .. ".uninstall.json")} 2>&1`)
+  -- No callback: the runtime is gone before this finishes. Each kind writes
+  -- its own answer; a kind the plugin never set is a no-op.
+  for _, kind in ipairs({ "icon", "theme", "cursor" }) do
+    aurora.runAsync(
+      `{shared.engine(copy)} uninstall --type {kind}`
+        .. ` > {shared.shellQuote(copy .. ".uninstall-" .. kind .. ".json")} 2>&1`
+    )
+  end
 end

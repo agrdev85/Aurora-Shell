@@ -21,6 +21,7 @@ namespace settings {
     ConfigService* configService = nullptr;
     std::filesystem::path configDir;
     std::filesystem::path stateDir;
+    std::filesystem::path settingsPath;
     std::size_t activeTab = 0;
 
     std::function<void(std::size_t)> selectTab;

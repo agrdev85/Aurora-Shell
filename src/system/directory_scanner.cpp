@@ -164,7 +164,17 @@ bool DirectoryScanner::matchesExtension(const std::filesystem::path& path, const
   }
 
   const std::string ext = normalizeExtension(path.extension().string());
-  return std::ranges::contains(extensions, ext);
+  if (std::ranges::contains(extensions, ext)) {
+    return true;
+  }
+  const std::string name = StringUtils::toLower(path.filename().string());
+  for (const auto& e : extensions) {
+    const std::string ne = normalizeExtension(e);
+    if (!ne.empty() && name.ends_with(ne)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 bool DirectoryScanner::isHiddenName(std::string_view name) { return !name.empty() && name.front() == '.'; }

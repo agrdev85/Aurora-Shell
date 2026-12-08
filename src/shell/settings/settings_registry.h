@@ -89,6 +89,7 @@ namespace settings {
     std::string previewImage;
     std::string tooltip;
     std::string icon;
+    bool enabled = true;
   };
 
   // A bindable IPC command for the gesture action picker. `argsSpec` is the registry's argument

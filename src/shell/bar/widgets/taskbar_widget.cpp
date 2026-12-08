@@ -782,6 +782,10 @@ void TaskbarWidget::create() {
     m_rebuildPending = true;
     requestUpdate();
   });
+  m_paletteConn = paletteChanged().connect([this] {
+    m_rebuildPending = true;
+    requestUpdate();
+  });
 }
 
 void TaskbarWidget::doLayout(Renderer& renderer, float containerWidth, float containerHeight) {

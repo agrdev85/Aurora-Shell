@@ -71,14 +71,6 @@ class ControlCenterPanel : public Panel {
 public:
   explicit ControlCenterPanel(const ControlCenterServices& services);
 
-  // Tabs the user may hide from the Settings GUI (every tab except Home).
-  // Keys match the [control_center] hidden_tabs entries.
-  struct TabCatalogEntry {
-    std::string_view key;
-    std::string_view titleKey;
-  };
-  static std::vector<TabCatalogEntry> hideableTabCatalog();
-
   // Tabs a launcher row can jump straight to right now (feature-available and not
   // hidden via [control_center] hidden_tabs), excluding Home.
   struct LauncherTabEntry {
@@ -87,6 +79,13 @@ public:
     std::string_view glyph;
   };
   std::vector<LauncherTabEntry> visibleTabsForLauncher() const;
+
+  struct TabInfo {
+    std::string_view key;
+    std::string_view titleKey;
+    std::string_view glyph;
+  };
+  static std::vector<TabInfo> tabCatalog();
 
   void create() override;
   void onFrameTick(float deltaMs, Renderer& renderer) override;
@@ -158,6 +157,8 @@ private:
   void applyTabContainerVisibility(TabId activeTab);
   void layoutTabContainers(float bodyWidth, float bodyHeight);
   void layoutFullSidebarWidth(Renderer& renderer);
+  void updateHorizontalNavMetrics(Renderer& renderer);
+  void syncNavConfigSnapshot();
   void resetTabContainerTransforms();
   void startTabTransition(TabId from, TabId to);
   void finishTabTransition();
@@ -165,9 +166,13 @@ private:
   int visibleTabOrdinal(TabId tab) const;
   void syncTabVisibility();
   bool isTabFeatureAvailable(TabId tab) const;
+  // Single source of truth for tab order and visibility: navigation.items when set,
+  // otherwise the legacy hidden_tabs/visual-pack order. Home is always present.
+  std::vector<const TabMeta*> effectiveTabs() const;
+  // True when the user explicitly listed this tab (and marked it visible) in navigation.items.
+  bool isExplicitNavItem(TabId tab) const;
   bool isTabVisible(TabId tab) const;
   bool isTabShown(TabId tab) const;
-  static std::string_view tabKey(TabId tab);
   TabId firstVisibleTab() const;
   TabId tabFromContext(std::string_view context) const;
   bool isDirectSectionOpenContext(std::string_view context) const;
@@ -204,6 +209,12 @@ private:
   bool m_showSidebar = true;
   ControlCenterNavPosition m_navPosition = ControlCenterNavPosition::Left;
   bool m_showNavLabels = true;
+  float m_navButtonMaxWidth = 0.0F;
+  bool m_navLabelsFit = true;
+  ControlCenterNavigationConfig m_lastNavigationConfig{};
+  std::vector<std::string> m_lastHiddenTabs{};
+  bool m_navConfigSnapshotValid = false;
+  bool m_navRebuildScheduled = false;
   bool m_hasPowerServices = false;
   bool m_mprisRefreshScheduled = false;
   std::chrono::steady_clock::time_point m_lastMprisRefreshAt;

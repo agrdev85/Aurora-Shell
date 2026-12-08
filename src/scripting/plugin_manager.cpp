@@ -62,17 +62,17 @@ namespace scripting {
             continue;
           }
           const auto parsed = parsePluginManifest(manifest, nullptr);
-          const bool builtin = parsed.has_value() && isBuiltinPluginId(parsed->id);
+          const bool core = parsed.has_value() && isCorePluginId(parsed->id);
           const auto target = targetRoot / it->path().filename();
           const bool targetExists = std::filesystem::exists(target, ec);
           if (ec) {
             ec.clear();
             continue;
           }
-          if (targetExists && !builtin) {
+          if (targetExists && !core) {
             continue;
           }
-          if (builtin && targetExists) {
+          if (core && targetExists) {
             std::filesystem::remove_all(target, ec);
             if (ec) {
               kLog.warn("could not refresh bundled plugin {}: {}", target.string(), ec.message());
@@ -388,8 +388,7 @@ namespace scripting {
         enabled.insert(id);
       }
     }
-    enabled.insert(std::string(kKeybindCheatsheetPluginId));
-    enabled.insert(std::string(kThemeSwitcherPluginId));
+    // Core plugins are enabled by default via config, but the user may disable them.
     registry.setSources(std::move(roots));
     registry.setEnabledFilter(std::move(enabled));
     registry.scan();
@@ -718,6 +717,10 @@ namespace scripting {
   }
 
   void PluginManager::remove(std::string_view pluginId) {
+    if (isCorePluginId(pluginId)) {
+      kLog.warn("refusing to remove core plugin '{}'", pluginId);
+      return;
+    }
     const auto subdir = pluginSubdirFromId(pluginId);
     if (!subdir.has_value()) {
       return;
@@ -755,6 +758,48 @@ namespace scripting {
     return list(m_config.config().plugins, access);
   }
 
+  namespace {
+    PluginStatus makePluginStatus(
+        const CatalogEntry& entry, std::string_view sourceName, const PluginSourceConfig& source,
+        const std::unordered_set<std::string>& enabledSet
+    ) {
+      bool onDisk = source.kind == PluginSourceKind::Path;
+      if (source.kind == PluginSourceKind::Git) {
+        const auto subdir = pluginSubdirFromId(entry.id);
+        if (subdir.has_value()) {
+          const auto root = plugin_paths::gitMaterializedRoot(source);
+          onDisk = !root.empty() && std::filesystem::exists(root / *subdir);
+        }
+      }
+      const bool isEnabled = enabledSet.contains(entry.id);
+      const bool updateAvailable = source.kind == PluginSourceKind::Git && isEnabled && onDisk && entry.compatible
+          && !materializedPluginMatchesCatalog(source, entry.id, entry);
+      std::string installedVersion;
+      if (source.kind == PluginSourceKind::Git && onDisk) {
+        installedVersion = materializedPluginVersion(source, entry.id);
+      }
+      return PluginStatus{
+          .id = entry.id,
+          .name = entry.name,
+          .version = installedVersion.empty() ? entry.resolvedVersion : installedVersion,
+          .availableVersion = updateAvailable ? entry.resolvedVersion : std::string{},
+          .icon = entry.icon,
+          .description = entry.description,
+          .license = entry.license,
+          .dependencies = entry.dependencies,
+          .source = std::string(sourceName),
+          .compatible = entry.compatible,
+          .deprecated = entry.deprecated,
+          .enabled = isEnabled,
+          .materialized = onDisk,
+          .updateAvailable = updateAvailable,
+          .heldBack = entry.heldBack,
+          .latestVersion = entry.heldBack ? entry.version : std::string{},
+          .latestPluginApiVersion = entry.heldBack ? entry.pluginApiVersion : 0,
+      };
+    }
+  } // namespace
+
   std::vector<PluginStatus> PluginManager::list(const PluginsConfig& plugins, CatalogAccess access) const {
     const std::unordered_set<std::string> enabledSet(plugins.enabled.begin(), plugins.enabled.end());
 
@@ -767,57 +812,13 @@ namespace scripting {
     const auto collect = [&](const std::string& sourceName, const CatalogResult& catalog,
                              const PluginSourceConfig& source) {
       for (const auto& entry : catalog.entries) {
-        if (isBuiltinPluginId(entry.id)) {
+        if (isCorePluginId(entry.id)) {
           continue;
         }
         if (!seen.insert(entry.id).second) {
           continue;
         }
-        bool onDisk = source.kind == PluginSourceKind::Path;
-        if (source.kind == PluginSourceKind::Git) {
-          const auto subdir = pluginSubdirFromId(entry.id);
-          if (subdir.has_value()) {
-            const auto root = plugin_paths::gitMaterializedRoot(source);
-            onDisk = !root.empty() && std::filesystem::exists(root / *subdir);
-          }
-        }
-        const bool isEnabled = enabledSet.contains(entry.id);
-        // For git sources, `entry` reflects the fetched catalog (FETCH_HEAD); an
-        // enabled+exported plugin whose on-disk manifest no longer matches it has a
-        // newer release waiting to be applied via update().
-        const bool updateAvailable = source.kind == PluginSourceKind::Git
-            && isEnabled
-            && onDisk
-            && entry.compatible
-            && !materializedPluginMatchesCatalog(source, entry.id, entry);
-        // Show the installed version on the row; the resolved version is the target we'd
-        // update to. Not-yet-installed rows have no exported copy, so fall back to the
-        // resolved version.
-        std::string installedVersion;
-        if (source.kind == PluginSourceKind::Git && onDisk) {
-          installedVersion = materializedPluginVersion(source, entry.id);
-        }
-        out.push_back(
-            PluginStatus{
-                .id = entry.id,
-                .name = entry.name,
-                .version = installedVersion.empty() ? entry.resolvedVersion : installedVersion,
-                .availableVersion = updateAvailable ? entry.resolvedVersion : std::string{},
-                .icon = entry.icon,
-                .description = entry.description,
-                .license = entry.license,
-                .dependencies = entry.dependencies,
-                .source = sourceName,
-                .compatible = entry.compatible,
-                .deprecated = entry.deprecated,
-                .enabled = isEnabled,
-                .materialized = onDisk,
-                .updateAvailable = updateAvailable,
-                .heldBack = entry.heldBack,
-                .latestVersion = entry.heldBack ? entry.version : std::string{},
-                .latestPluginApiVersion = entry.heldBack ? entry.pluginApiVersion : 0,
-            }
-        );
+        out.push_back(makePluginStatus(entry, sourceName, source, enabledSet));
       }
     };
 
@@ -830,6 +831,37 @@ namespace scripting {
       collect("local", discoverCatalog(localSource, access), localSource);
     }
     // Reverse config order: a later user source outranks earlier ones and the defaults.
+    for (const auto& source : std::views::reverse(plugins.sources)) {
+      if (!source.enabled) {
+        continue;
+      }
+      collect(source.name, discoverCatalog(source, access), source);
+    }
+    return out;
+  }
+
+  std::vector<PluginStatus> PluginManager::listCore(const PluginsConfig& plugins, CatalogAccess access) const {
+    const std::unordered_set<std::string> enabledSet(plugins.enabled.begin(), plugins.enabled.end());
+    std::vector<PluginStatus> out;
+    std::unordered_set<std::string> seen;
+    const auto collect = [&](const std::string& sourceName, const CatalogResult& catalog,
+                             const PluginSourceConfig& source) {
+      for (const auto& entry : catalog.entries) {
+        if (!isCorePluginId(entry.id) || !seen.insert(entry.id).second) {
+          continue;
+        }
+        out.push_back(makePluginStatus(entry, sourceName, source, enabledSet));
+      }
+    };
+
+    if (const std::string data = FileUtils::dataDir(); !data.empty()) {
+      PluginSourceConfig localSource{
+          .kind = PluginSourceKind::Path,
+          .name = "local",
+          .location = (std::filesystem::path(data) / "plugins").string()
+      };
+      collect("local", discoverCatalog(localSource, access), localSource);
+    }
     for (const auto& source : std::views::reverse(plugins.sources)) {
       if (!source.enabled) {
         continue;

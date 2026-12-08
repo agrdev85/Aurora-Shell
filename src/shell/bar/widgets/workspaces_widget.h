@@ -198,6 +198,7 @@ private:
   bool m_iconColorizeRefreshPending = false;
   std::uint64_t m_textMetricsGeneration = 0;
   Signal<>::ScopedConnection m_appIconColorizeConn;
+  Signal<>::ScopedConnection m_paletteConn;
 
   float m_gap = 0.0F;
   float m_indicatorHeight = 0.0F;

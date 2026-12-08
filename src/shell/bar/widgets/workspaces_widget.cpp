@@ -113,6 +113,10 @@ void WorkspacesWidget::create() {
   m_container = container.get();
   setRoot(std::move(container));
 
+  m_paletteConn = paletteChanged().connect([this] {
+    m_iconColorizeRefreshPending = true;
+    requestUpdate();
+  });
   if (showsActiveIcon()) {
     m_appIconColorizeConn = shellAppIconColorizationChanged().connect([this] {
       m_iconColorizeRefreshPending = true;

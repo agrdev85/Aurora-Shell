@@ -2,113 +2,77 @@
   <img src="assets/aurora-shell.svg" alt="Aurora Logo" style="width: 192px" />
 </p>
 
+<h1 align="center">Aurora Shell</h1>
+
+<p align="center">
+  Un shell de escritorio nativo para Wayland: rápido, configurable y coherente, sin depender de Qt ni GTK.
+</p>
+
 <p align="center">
   <a href="https://docs.aurora.dev/aurora/getting-started/installation/">
-    <img
-      src="https://img.shields.io/badge/Install_Aurora-FFF59B?style=for-the-badge&labelColor=FFF59B"
-      alt="Install Aurora"
-      style="height: 50px"
-    />
+    <img src="https://img.shields.io/badge/Instalar_Aurora-FFF59B?style=for-the-badge&labelColor=FFF59B" alt="Install Aurora" />
   </a>
 </p>
-
-<p><br/></p>
 
 <p align="center">
-  <a href="https://github.com/AGRStudio/aurora-shell/commits">
-    <img src="https://img.shields.io/github/last-commit/AGRStudio/aurora-shell?style=for-the-badge&labelColor=FFF59B&color=FFF59B&logo=git&logoColor=070722&label=commit" alt="Last commit" />
-  </a>
-  <a href="https://github.com/AGRStudio/aurora-shell/stargazers">
-    <img src="https://img.shields.io/github/stars/AGRStudio/aurora-shell?style=for-the-badge&labelColor=FFF59B&color=FFF59B&logo=github&logoColor=070722" alt="GitHub stars" />
-  </a>
-  <a href="https://docs.aurora.dev">
-    <img src="https://img.shields.io/badge/docs-FFF59B?style=for-the-badge&logo=gitbook&logoColor=070722&labelColor=FFF59B" alt="Documentation" />
-  </a>
-  <a href="https://discord.aurora.dev">
-    <img src="https://img.shields.io/badge/discord-FFF59B?style=for-the-badge&labelColor=FFF59B&logo=discord&logoColor=070722" alt="Discord" />
-  </a>
+  <a href="https://github.com/AGRStudio/aurora-shell/commits"><img src="https://img.shields.io/github/last-commit/AGRStudio/aurora-shell?style=for-the-badge&labelColor=FFF59B&color=FFF59B&logo=git&logoColor=070722&label=commit" alt="Last commit" /></a>
+  <a href="https://github.com/AGRStudio/aurora-shell/stargazers"><img src="https://img.shields.io/github/stars/AGRStudio/aurora-shell?style=for-the-badge&labelColor=FFF59B&color=FFF59B&logo=github&logoColor=070722" alt="GitHub stars" /></a>
+  <a href="https://docs.aurora.dev"><img src="https://img.shields.io/badge/docs-FFF59B?style=for-the-badge&logo=gitbook&logoColor=070722&labelColor=FFF59B" alt="Documentation" /></a>
+  <a href="https://discord.aurora.dev"><img src="https://img.shields.io/badge/discord-FFF59B?style=for-the-badge&labelColor=FFF59B&logo=discord&logoColor=070722" alt="Discord" /></a>
 </p>
 
-# Aurora
+## Qué es Aurora
 
-> **Aurora is a fork based on [Noctalia](https://github.com/noctalia-dev/noctalia), originally created by the Noctalia team (`noctalia-dev`).** Aurora would not exist without their work. Thank you to the entire Noctalia team for their great progress, ideas, and contribution to the Wayland desktop community.
+Aurora es una capa de escritorio para compositores Wayland. En lugar de armar la experiencia con una barra por aquí, un launcher por allá, otro demonio de notificaciones, un lock screen y scripts sueltos, Aurora integra lo esencial en un solo shell: barras y widgets, dock, launcher, centro de control, notificaciones, wallpaper, pantalla de bloqueo, sesión, portapapeles, OSD, bandeja y widgets de escritorio.
 
-Aurora is a native Wayland desktop shell for people who want a polished, configurable Linux desktop without stitching together a separate bar, launcher, notification daemon, lock screen, wallpaper tool, and settings UI.
+Está escrita en C++23 sobre Wayland + EGL + OpenGL ES, con su propio render y su propio modelo de configuración/IPC. Eso permite que la interfaz, los temas y el comportamiento sean consistentes y livianos, no un collage de piezas.
 
-It provides the shell layer around your compositor: bars, widgets, dock, launcher, control center, notifications, wallpaper, lock screen, session actions, clipboard history, OSDs, tray integration, and desktop widgets. The project is built directly on Wayland and OpenGL ES with no Qt or GTK dependency, so the UI, rendering, configuration, and IPC model are designed as one cohesive shell instead of a collection of unrelated panels and scripts.
+## Por qué usarla
 
-## Why Aurora?
+- **Todo en una pieza:** las superficies del escritorio se ven y se configuran como un sistema, no como paquetes desconectados.
+- **Nativa de verdad:** sin Qt, sin GTK, sin Electron. Arranque rápido y huella acotada.
+- **Configurable en caliente:** configuración en TOML con recarga en vivo, paletas/temas y control por IPC (`aurora-shell msg ...`).
+- **Pensada para Wayland moderno:** layer-shell, session lock, idle, portapapeles, toplevels/workspaces, escalado fraccional y backends por compositor.
 
-Aurora keeps Noctalia's native C++23 implementation and overall goal of a cohesive, configurable shell built directly on Wayland, EGL, and OpenGL ES without Qt, QML, GTK, or Electron. The fork exists to evolve the visual design, configuration workflow, and desktop integration on top of that foundation.
+## Incluye
 
-Most Wayland setups leave the desktop shell to a stack of small tools: one bar, another launcher, another notification daemon, a lock screen, a wallpaper daemon, scripts for session actions, and separate config formats for each piece. That can be flexible, but it also makes a complete desktop feel fragile and hard to keep visually consistent.
+- Barras multi-monitor con widgets (workspaces, taskbar, bandeja, media, red, batería, brillo, clima, portapapeles, scripts).
+- Dock, launcher, centro de control, notificaciones (toast + historial), selector de wallpaper, OSD, lock screen, panel de sesión y widgets de escritorio.
+- Temas/paletas, plantillas y un flujo de personalización (iconos/temas/cursores) integrado por plugins.
 
-Aurora solves that by providing one configurable shell layer that owns the common desktop surfaces and services while still fitting into compositor-driven Wayland workflows. It is meant for users who want the control of a custom desktop environment with fewer moving parts and a consistent UI.
+## Compositores
 
-To understand the values and philosophy guiding the project, read our [ethos](https://aurora.dev/ethos).
+Funciona en compositores Wayland con los protocolos de layer-shell que Aurora necesita. Integraciones actuales: **Niri, Hyprland, Sway, Scroll, Mango, Labwc, dwl** y otros compatibles. El soporte de workspaces/ventanas depende de lo que exponga cada compositor.
 
-## What It Includes
+## Alcance
 
-- Multi-monitor bars with configurable widgets, taskbar, workspaces, system tray, media, network, battery, brightness, weather, clipboard, and custom script-backed widgets.
-- Dock, launcher, control center, notification toasts/history, wallpaper picker, OSD overlays, lock screen, session panel, and desktop widgets.
-- TOML configuration with hot reload, GUI-managed overrides, theme/palette support, template application, and IPC for runtime control.
-- Direct Wayland integration for layer-shell, session lock, idle behavior, clipboard, foreign toplevels, workspaces, fractional scaling, and compositor-specific workspace backends where needed.
+Aurora es un shell, no un entorno de escritorio completo: no reemplaza al compositor ni a las apps. Las funciones no esenciales viven en plugins. Ver [SCOPE.md](SCOPE.md).
 
-## Wayland Compositor Support
+## Compilar desde código
 
-Aurora supports Wayland compositors that provide the layer-shell protocols it needs for shell surfaces. Workspace integration works through compositor-native backends where needed, or through `ext-workspace-v1` on compositors that implement it.
+Dependencias, paquetes por distro, modos de build e instalación: [BUILDING.md](BUILDING.md).
 
-Current compositor integrations include Niri, Hyprland, Sway, Scroll, Mango, Labwc, dwl, and other compatible Wayland compositors. Other compositors may run Aurora but can have reduced workspace, window, output, or session-action integration depending on the protocols and IPC they expose.
+## Configuración
 
-## Scope
+- Punto de partida: [example.toml](example.toml).
+- Referencia: [documentación](https://docs.aurora.dev/aurora/).
+- Plantilla de integración Niri + Aurora (sin consola): [`assets/niri/aurora.kdl`](assets/niri/aurora.kdl).
 
-Aurora is a desktop shell, not a full desktop environment. It provides the visual and service layer around your Wayland compositor; window management, compositor configuration, and standalone desktop applications belong elsewhere, and non-essential features live in plugins. See [SCOPE.md](SCOPE.md) for what the project takes on and declines.
+## Contribuir
 
-## Build from source
+Guía de desarrollo y estilo: [CONTRIBUTING.md](CONTRIBUTING.md). Arquitectura: [ARCHITECTURE.md](ARCHITECTURE.md). Bugs, fixes, docs, temas y ejemplos de config son bienvenidos; charla y soporte en [Discord](https://discord.aurora.dev).
 
-Source dependencies, distro-specific package commands, build modes, and install layouts live in [BUILDING.md](BUILDING.md).
+## Créditos
 
-## Configuration
+Aurora nace como fork de **[Noctalia](https://github.com/noctalia-dev/noctalia)** (equipo `noctalia-dev`). Su trabajo —la base nativa en C++/Wayland, la arquitectura y la dirección original— hizo posible este proyecto. Gracias también a quienes prueban, reportan y aportan a Aurora.
 
-A ready-to-use starting config with all defaults is at [example.toml](example.toml). The full configuration reference lives in the [documentation site](https://docs.aurora.dev/aurora/). The source MDX files are in [`docs/user/`](docs/user/); sync them to a local docs checkout with `tools/sync-docs.sh`.
-
-## Contributing
-
-Developer notes, code style, contribution rules, testing, project layout, and debugging commands live in [CONTRIBUTING.md](CONTRIBUTING.md). The architecture and its invariants are described in [ARCHITECTURE.md](ARCHITECTURE.md).
-
-Bug reports, fixes, documentation updates, themes, and configuration examples are welcome. For general help and design discussion, join the community on [Discord](https://discord.aurora.dev).
-
-## Credits
-
-Aurora is a fork of **Noctalia**, created by the Noctalia team (`noctalia-dev`). Thank you for the original project, its architecture, its design language, and the open-source foundation that made this fork possible.
-
-Thank you also to the [contributors](https://github.com/AGRStudio/aurora-shell/graphs/contributors) and community members who test Aurora, report issues, share configurations, and help shape the project.
-
-## Donations
-
-Donations are appreciated but completely optional.
+## Donaciones (opcionales)
 
 <p>
-  <a href="https://www.buymeacoffee.com/aurora">
-    <img src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFF59B?style=for-the-badge&logo=buymeacoffee&logoColor=070722&labelColor=FFF59B" alt="Buy Me a Coffee">
-  </a>
-  <a href="https://ko-fi.com/auroradev">
-    <img src="https://img.shields.io/badge/Ko--fi-FFF59B?style=for-the-badge&logo=kofi&logoColor=070722&labelColor=FFF59B" alt="Ko-fi">
-  </a>
+  <a href="https://www.buymeacoffee.com/aurora"><img src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFF59B?style=for-the-badge&logo=buymeacoffee&logoColor=070722&labelColor=FFF59B" alt="Buy Me a Coffee"></a>
+  <a href="https://ko-fi.com/auroradev"><img src="https://img.shields.io/badge/Ko--fi-FFF59B?style=for-the-badge&logo=kofi&logoColor=070722&labelColor=FFF59B" alt="Ko-fi"></a>
 </p>
 
-## License
+## Licencia
 
-MIT License. See [LICENSE](LICENSE) for details.
-
-## Packaging
-
-Distro packaging notes (description, deps, install layout, Meson options) live in [PACKAGING.md](PACKAGING.md).
-
-## Star History
-
-<p align="center">
-  <a href="https://aurora.dev/shell">
-    <img src="https://api.aurora.dev/stars-animated/aurora" alt="Star History" />
-  </a>
-</p>
+MIT. Ver [LICENSE](LICENSE). Notas de empaquetado: [PACKAGING.md](PACKAGING.md).

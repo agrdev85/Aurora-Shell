@@ -291,6 +291,7 @@ private:
   std::shared_ptr<void> m_aliveGuard = std::make_shared<int>(0);
   // Cached PluginManager::list() — discovery can spawn git, so refresh it off the UI path.
   std::vector<scripting::PluginStatus> m_pluginList;
+  std::vector<scripting::PluginStatus> m_pluginCoreList;
   bool m_pluginListDirty = true;
   bool m_pluginListRefreshInFlight = false;
   std::uint64_t m_pluginListRefreshGeneration = 0;

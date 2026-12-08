@@ -6,6 +6,7 @@
 #include "shell/control_center/control_center_services.h"
 #include "shell/control_center/shortcut_services.h"
 #include "shell/control_center/tab.h"
+#include "ui/controls/scroll_view.h"
 #include "ui/signal.h"
 
 #include <array>
@@ -108,6 +109,9 @@ private:
   bool m_active = false;
 
   Flex* m_rootLayout = nullptr;
+  ScrollView* m_homeScroll = nullptr;
+  ScrollViewState m_homeScrollState{};
+  bool m_homeScrollbarShown = false;
   Flex* m_bottomRow = nullptr;
   Flex* m_dateTimeCard = nullptr;
   Flex* m_mediaCard = nullptr;

@@ -56,13 +56,12 @@ namespace {
   constexpr std::uintmax_t kHomeAvatarSourceWarnBytes = 8ULL * 1024ULL * 1024ULL;
   constexpr float kHomeProfileCardHeight = 236.0F;
   constexpr float kHomeInfoRowHeight = 64.0F;
-  constexpr float kHomeShortcutGridColumnsCount = 5.0F;
-  constexpr std::size_t kHomeShortcutGridColumns = 5;
+  constexpr float kHomeShortcutGridColumnsCount = 6.0F;
+  constexpr std::size_t kHomeShortcutGridColumns = 6;
   constexpr std::size_t kHomeStackedShortcutMax = 2;
   constexpr float kHomeShortcutSquareTrim = 0.72F;
   constexpr float kHomeShortcutGridHeight = 68.0F;
   constexpr float kHomeSystemRowHeight = 88.0F;
-  constexpr float kHomeBottomNavHeight = 64.0F;
   constexpr float kHomeFooterHeight = 28.0F;
   constexpr auto kHomeTransientPositionRegressionWindow = std::chrono::milliseconds(1500);
   constexpr std::int64_t kHomeTransientPositionRegressionFloorUs = 5'000'000;
@@ -212,7 +211,6 @@ std::unique_ptr<Flex> HomeTab::create() {
   const auto& layout = pack != nullptr ? pack->layout.controlCenter : defaultLayout;
   const bool showShortcuts = layout.showShortcuts.value_or(true);
   const bool showSystemRow = layout.showSystemRow.value_or(true);
-  const bool showBottomNav = layout.showBottomNav.value_or(true);
   const bool showFooter = layout.showFooter.value_or(true);
 
   auto tab = ui::column({
@@ -305,15 +303,6 @@ std::unique_ptr<Flex> HomeTab::create() {
     }
   });
   m_userAvatarArea = avatarArea.get();
-  const float glowSize = avatarSize * 1.9F;
-  std::unique_ptr<Box> avatarGlow;
-  if (effects.glowColor.has_value()) {
-    avatarGlow = aurora::neon::makeGlowOrb(glowSize, *effects.glowColor, 0.26F);
-  } else {
-    avatarGlow = aurora::neon::makeGlowOrb(glowSize, ColorRole::Tertiary, 0.26F);
-  }
-  avatarGlow->setPosition((avatarSize - glowSize) * 0.5F, (avatarSize - glowSize) * 0.5F);
-  avatarArea->addChild(std::move(avatarGlow));
   avatarArea->addChild(
       ui::image({
           .out = &m_userAvatar,
@@ -411,9 +400,7 @@ std::unique_ptr<Flex> HomeTab::create() {
       .align = FlexAlign::Stretch,
       .gap = Style::spaceMd * scale,
       .minHeight = kHomeInfoRowHeight * scale,
-      .maxHeight = kHomeInfoRowHeight * scale,
       .fillWidth = true,
-      .height = kHomeInfoRowHeight * scale,
   });
 
   // --- Media ---
@@ -564,7 +551,7 @@ std::unique_ptr<Flex> HomeTab::create() {
 
   // --- Shortcuts (right of media + clock) ---
   const auto& shortcuts = cfg.controlCenter.shortcuts;
-  std::size_t count = std::min(shortcuts.size(), std::size_t{5});
+  std::size_t count = shortcuts.size();
   if (layout.quickActions.has_value() && *layout.quickActions > 0) {
     count = std::min(count, static_cast<std::size_t>(*layout.quickActions));
   }
@@ -715,25 +702,24 @@ std::unique_ptr<Flex> HomeTab::create() {
   }
   tab->addChild(std::move(bottomRow));
 
+  const float systemRowH = (m_config != nullptr && m_config->config().controlCenter.systemRowHeight > 0.0F)
+                               ? m_config->config().controlCenter.systemRowHeight * scale
+                               : kHomeSystemRowHeight * scale;
   auto systemRow = ui::row({
       .align = FlexAlign::Stretch,
       .gap = Style::spaceSm * scale,
-      .minHeight = kHomeSystemRowHeight * scale,
-      .maxHeight = kHomeSystemRowHeight * scale,
+      .minHeight = systemRowH,
       .fillWidth = true,
-      .height = kHomeSystemRowHeight * scale,
   });
 
-  const auto addSystemRingCard = [this, scale, opacity = panelCardOpacity(), &systemRow](
+  const auto addSystemRingCard = [this, scale, systemRowH, opacity = panelCardOpacity(), &systemRow](
                                      std::string_view title, ColorRole role, HomeSystemRing& slot
                                  ) {
     auto card = ui::column({
         .align = FlexAlign::Center,
         .justify = FlexJustify::Center,
         .gap = Style::spaceXs * 0.5F * scale,
-        .minHeight = kHomeSystemRowHeight * scale,
-        .maxHeight = kHomeSystemRowHeight * scale,
-        .height = kHomeSystemRowHeight * scale,
+        .minHeight = systemRowH,
         .flexGrow = 1.0F,
         .configure = [scale, opacity, role](Flex& section) {
           applyHomeCardStyle(section, scale, opacity, role);
@@ -786,79 +772,6 @@ std::unique_ptr<Flex> HomeTab::create() {
     m_systemRings = {};
   }
 
-  struct HomeNavEntry {
-    std::string id;
-    std::string glyph;
-    std::string label;
-    std::function<void()> onClick;
-  };
-  std::vector<HomeNavEntry> navEntries{
-      {"appearance", "adjustments-horizontal", i18n::tr("control-center.home.bottom-nav.appearance"),
-       [] { PanelManager::instance().openSettingsWindow("appearance"); }},
-      {"panels", "layout-bottombar", i18n::tr("control-center.home.bottom-nav.panels-dock"),
-       [] { PanelManager::instance().openSettingsWindow("panels"); }},
-      {"presets", "bookmarks", i18n::tr("control-center.home.bottom-nav.presets"),
-       [] { PanelManager::instance().openSettingsWindow("presets"); }},
-      {"niri", "niri", i18n::tr("control-center.home.bottom-nav.niri"),
-       [] { PanelManager::instance().openSettingsWindow("niri"); }},
-      {"network", "wifi", i18n::tr("control-center.home.bottom-nav.network"),
-       [] { PanelManager::instance().openSettingsWindow("network"); }},
-  };
-  if (layout.bottomNavOrder.has_value() && !layout.bottomNavOrder->empty()) {
-    std::vector<HomeNavEntry> reordered;
-    for (const auto& id : *layout.bottomNavOrder) {
-      const auto it = std::ranges::find(navEntries, id, &HomeNavEntry::id);
-      if (it != navEntries.end()) {
-        reordered.push_back(*it);
-      }
-    }
-    for (const auto& entry : navEntries) {
-      if (!std::ranges::any_of(reordered, [&entry](const HomeNavEntry& item) { return item.id == entry.id; })) {
-        reordered.push_back(entry);
-      }
-    }
-    navEntries = std::move(reordered);
-  }
-
-  auto bottomNav = ui::row({
-      .align = FlexAlign::Stretch,
-      .gap = Style::spaceXs * scale,
-      .minHeight = kHomeBottomNavHeight * scale,
-      .maxHeight = kHomeBottomNavHeight * scale,
-      .fillWidth = true,
-      .height = kHomeBottomNavHeight * scale,
-  });
-  for (const auto& entry : navEntries) {
-    bottomNav->addChild(
-        ui::button({
-            .text = entry.label,
-            .glyph = entry.glyph,
-            .fontSize = Style::fontSizeMini * scale,
-            .glyphSize = Style::fontSizeBody * scale,
-            .contentAlign = ButtonContentAlign::Center,
-            .minHeight = kHomeBottomNavHeight * scale,
-            .maxHeight = kHomeBottomNavHeight * scale,
-            .flexGrow = 1.0F,
-            .onClick = entry.onClick,
-            .configure = [scale, opacity = panelCardOpacity()](Button& button) {
-              applyHomeCardStyle(button, scale, opacity);
-              button.setDirection(FlexDirection::Vertical);
-              button.setAlign(FlexAlign::Center);
-              button.setJustify(FlexJustify::Center);
-              button.setGap(Style::spaceXs * 0.5F * scale);
-              if (button.label() != nullptr) {
-                button.label()->setFontWeight(FontWeight::Bold);
-                button.label()->setMaxLines(1);
-                button.label()->setTextAlign(TextAlign::Center);
-              }
-            },
-        })
-    );
-  }
-  if (showBottomNav) {
-    tab->addChild(std::move(bottomNav));
-  }
-
   if (showFooter) {
     tab->addChild(ui::row(
         {
@@ -879,7 +792,20 @@ std::unique_ptr<Flex> HomeTab::create() {
   }
 
   syncSystemRings();
-  return tab;
+
+  auto scroll = ui::scrollView({
+      .out = &m_homeScroll,
+      .state = &m_homeScrollState,
+      .contentScale = scale,
+      .orientation = ScrollOrientation::Vertical,
+      .scrollbarVisible = false,
+      .configure = [](ScrollView& view) {
+        view.clearFill();
+        view.clearBorder();
+      },
+  });
+  scroll->content()->addChild(std::move(tab));
+  return scroll;
 }
 
 std::unique_ptr<Flex> HomeTab::createHeaderActions() {
@@ -908,8 +834,16 @@ void HomeTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeight)
     return;
   }
 
-  (void)bodyHeight;
   const float homeScale = contentScale();
+  const auto shortcutGridHeight = [this, homeScale]() -> float {
+    if (m_shortcutsGrid == nullptr || m_shortcutPads.empty()) {
+      return 0.0F;
+    }
+    const std::size_t rows =
+        (m_shortcutPads.size() + kHomeShortcutGridColumns - 1) / kHomeShortcutGridColumns;
+    return static_cast<float>(rows) * std::round(kHomeShortcutGridHeight * homeScale)
+        + static_cast<float>(rows - 1) * m_shortcutsGrid->rowGap();
+  };
   const float infoRowHeight = kHomeInfoRowHeight * homeScale;
   if (m_mediaCard != nullptr) {
     m_mediaCard->setMinHeight(infoRowHeight);
@@ -935,15 +869,28 @@ void HomeTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeight)
     m_userMain->setSize(m_userMain->width(), userMainHeight);
   }
   if (m_shortcutsGrid != nullptr && !m_shortcutPads.empty()) {
-    const float gridHeight = std::round(kHomeShortcutGridHeight * homeScale);
+    const float gridHeight = shortcutGridHeight();
+    const std::size_t rows =
+        (m_shortcutPads.size() + kHomeShortcutGridColumns - 1) / kHomeShortcutGridColumns;
     const bool stacked = m_shortcutPads.size() <= kHomeStackedShortcutMax;
     const float gridWidth = stacked ? std::min(contentWidth, kHomeShortcutGridColumnsCount * gridHeight)
                                     : contentWidth;
     m_shortcutsGrid->setFlexGrow(0.0F);
+    m_shortcutsGrid->setSpanLastItem(rows <= 1);
     m_shortcutsGrid->setSize(gridWidth, gridHeight);
   }
-  m_rootLayout->setSize(contentWidth, bodyHeight);
-  m_rootLayout->layout(renderer);
+  if (m_homeScroll != nullptr) {
+    m_homeScroll->setSize(contentWidth, bodyHeight);
+    m_homeScroll->layout(renderer);
+    const bool overflow = m_homeScroll->maxScrollOffset() > 0.5F;
+    if (overflow != m_homeScrollbarShown) {
+      m_homeScrollbarShown = overflow;
+      m_homeScroll->setScrollbarVisible(overflow);
+    }
+  } else {
+    m_rootLayout->setSize(contentWidth, bodyHeight);
+    m_rootLayout->layout(renderer);
+  }
 
   // Cap shortcut labels to the button's content width after cells are sized (avoids elide from grid math mismatch).
   if (!m_shortcutPads.empty() && m_shortcutsGrid != nullptr) {
@@ -1068,7 +1015,7 @@ void HomeTab::doLayout(Renderer& renderer, float contentWidth, float bodyHeight)
         pad.glyph->setGlyphSize(dynamicGlyphSize);
       }
     }
-    m_shortcutsGrid->setSize(gridW, std::round(kHomeShortcutGridHeight * scale));
+    m_shortcutsGrid->setSize(gridW, shortcutGridHeight());
   }
 
   bool artSizeChanged = false;
@@ -1568,6 +1515,9 @@ void HomeTab::onClose() {
   m_hazeTimer.stop();
   m_hazeNodes.clear();
   m_rootLayout = nullptr;
+  m_homeScroll = nullptr;
+  m_homeScrollState = {};
+  m_homeScrollbarShown = false;
   m_bottomRow = nullptr;
   m_dateTimeCard = nullptr;
   m_mediaCard = nullptr;

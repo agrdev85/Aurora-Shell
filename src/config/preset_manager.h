@@ -67,18 +67,28 @@ namespace aurora::config {
         CredentialExportMode credentials = CredentialExportMode::Omit, bool sign = false
     );
     static PresetOpResult importPreset(
-        const std::filesystem::path& configDir, const std::filesystem::path& presetPath
+        const std::filesystem::path& configDir, const std::filesystem::path& presetPath,
+        const std::filesystem::path& stateDir = {}
     );
     static PresetOpResult importBundle(
-        const std::filesystem::path& configDir, const std::filesystem::path& bundleDir
+        const std::filesystem::path& configDir, const std::filesystem::path& bundleDir,
+        const std::filesystem::path& stateDir = {}
     );
     static std::vector<PresetEntry> listBundles(const std::filesystem::path& configDir);
+    static PresetOpResult deletePresetEntry(
+        const std::filesystem::path& configDir, const std::filesystem::path& presetFileOrBundleDir
+    );
     static PresetOpResult saveBundleFromCurrent(
         const std::filesystem::path& configDir, const std::filesystem::path& statePath,
         std::string_view name, const std::vector<std::string>& sections = {}
     );
-    static PresetOpResult applyPreset(const std::filesystem::path& configDir, std::string_view presetName);
-    static PresetOpResult resetPreset(const std::filesystem::path& configDir);
+    static PresetOpResult applyPreset(
+        const std::filesystem::path& configDir, std::string_view presetName,
+        const std::filesystem::path& stateDir = {}
+    );
+    static PresetOpResult resetPreset(
+        const std::filesystem::path& configDir, const std::filesystem::path& stateDir = {}
+    );
     static PresetOpResult backupConfig(
         const std::filesystem::path& configDir, const std::filesystem::path& backupDir,
         const std::filesystem::path& stateDir = {}

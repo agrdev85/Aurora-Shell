@@ -489,8 +489,13 @@ namespace aurora::config {
       for (const auto v : parsed->values("--section")) sections.emplace_back(v);
       aurora::config::PresetOpResult result;
       if (parsed->has("--bundle")) {
+        std::filesystem::path outPath{std::string(output)};
+        auto name = outPath.filename().string();
+        if (!name.ends_with(".tar.gz") && !name.ends_with(".tgz")) {
+          outPath = std::filesystem::path(outPath.string() + ".tar.gz");
+        }
         result = aurora::config::PresetManager::exportBundle(
-            FileUtils::configDir(), settingsPath, std::filesystem::path(std::string(output)),
+            FileUtils::configDir(), settingsPath, outPath,
             sections, *credentials, parsed->has("--sign"));
       } else {
         result = aurora::config::PresetManager::exportPreset(
@@ -513,16 +518,22 @@ namespace aurora::config {
       const std::filesystem::path target(parsed->positionals.front());
       std::error_code ec;
       aurora::config::PresetOpResult result;
-      if (std::filesystem::is_directory(target, ec)) {
-        result = aurora::config::PresetManager::importBundle(FileUtils::configDir(), target);
+      const std::filesystem::path stateDir = std::filesystem::path(FileUtils::stateDir());
+      const auto name = target.filename().string();
+      const bool isArchive = name.ends_with(".tar.gz") || name.ends_with(".tgz");
+      if (std::filesystem::is_directory(target, ec) || isArchive) {
+        result = aurora::config::PresetManager::importBundle(FileUtils::configDir(), target, stateDir);
       } else {
-        result = aurora::config::PresetManager::importPreset(FileUtils::configDir(), target);
+        result = aurora::config::PresetManager::importPreset(FileUtils::configDir(), target, stateDir);
       }
       if (!result.ok) { std::println(stderr, "error: {}", result.message); return 1; }
       {
         ConfigService configService;
         bool changed = false;
-        (void)configService.clearOverridesForPreset(target, &changed);
+        const auto clearTarget = (std::filesystem::is_directory(target, ec) || isArchive)
+            ? aurora::config::PresetManager::presetPath(FileUtils::configDir())
+            : target;
+        (void)configService.clearOverridesForPreset(clearTarget, &changed);
       }
       std::println("{}", result.message);
       return 0;
@@ -535,7 +546,8 @@ namespace aurora::config {
       if (!parsed) return 1;
       if (parsed->helpRequested) return 0;
       if (parsed->positionals.empty()) { std::println(stderr, "error: preset name is required"); return 1; }
-      auto result = aurora::config::PresetManager::applyPreset(FileUtils::configDir(), parsed->positionals.front());
+      const std::filesystem::path stateDir = std::filesystem::path(FileUtils::stateDir());
+      auto result = aurora::config::PresetManager::applyPreset(FileUtils::configDir(), parsed->positionals.front(), stateDir);
       if (!result.ok) { std::println(stderr, "error: {}", result.message); return 1; }
       {
         ConfigService configService;
@@ -554,7 +566,7 @@ namespace aurora::config {
       );
       if (!parsed) return 1;
       if (parsed->helpRequested) return 0;
-      auto result = aurora::config::PresetManager::resetPreset(FileUtils::configDir());
+      auto result = aurora::config::PresetManager::resetPreset(FileUtils::configDir(), FileUtils::stateDir());
       if (!result.ok) { std::println(stderr, "error: {}", result.message); return 1; }
       std::println("{}", result.message);
       return 0;

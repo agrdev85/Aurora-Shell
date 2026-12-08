@@ -2043,6 +2043,11 @@ struct ControlCenterConfig {
   ControlCenterSidebarMode sidebarMode = ControlCenterSidebarMode::Compact;
   ControlCenterSidebarMode sidebarSectionMode = ControlCenterSidebarMode::Compact;
   std::int32_t width = kDefaultWidth; // full-sidebar logical width; compact/none modes scale down from this
+  float infoPanelWidthPercent = 60.0F;
+  bool showSystemRow = true;
+  bool showBottomNav = true;
+  float systemRowHeight = 0.0F;
+  float bottomNavHeight = 0.0F;
   bool showShortcutLabels = true;
   bool showSessionButton = true;
   bool showAvatarBorder = false;

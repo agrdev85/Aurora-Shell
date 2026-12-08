@@ -6,7 +6,9 @@
 #include "render/scene/input_area.h"
 #include "shell/aurora_neon_style.h"
 #include "shell/bar/widget_action.h"
+#include "shell/control_center/control_center_panel.h"
 #include "shell/dialogs/file_dialog.h"
+#include "shell/dialogs/glyph_picker_dialog.h"
 #include "shell/settings/color_spec_picker.h"
 #include "shell/settings/path_browse.h"
 #include "shell/settings/settings_content_common.h"
@@ -1560,15 +1562,267 @@ namespace settings {
     auto block = makeCollectionBlock(entry, overridden);
     auto items = std::make_shared<std::vector<ControlCenterNavItemConfig>>(nav.items);
 
-    auto rebuild = [ctx, entry, items]() {
+    const auto catalog = std::make_shared<const std::vector<ControlCenterPanel::TabInfo>>(
+        ControlCenterPanel::tabCatalog()
+    );
+    const bool weatherAvailable = ctx.config.weather.enabled;
+    const bool screenTimeAvailable = ctx.config.shell.screenTimeEnabled;
+    const bool systemAvailable = ctx.config.system.monitor.enabled;
+    const std::vector<std::string> hiddenTabs = ctx.config.controlCenter.hiddenTabs;
+
+    auto featureAvailable = [weatherAvailable, screenTimeAvailable, systemAvailable](std::string_view key) {
+      if (key == "weather") return weatherAvailable;
+      if (key == "screen-time") return screenTimeAvailable;
+      if (key == "system") return systemAvailable;
+      return true;
+    };
+    auto tabLabel = [catalog](std::string_view key) -> std::string {
+      for (const auto& tab : *catalog) {
+        if (tab.key == key) return i18n::tr(tab.titleKey);
+      }
+      return std::string(key);
+    };
+    auto defaultGlyph = [catalog](std::string_view key) -> std::string {
+      for (const auto& tab : *catalog) {
+        if (tab.key == key) return std::string(tab.glyph);
+      }
+      return "apps";
+    };
+
+    auto sanitizeItems = [](std::vector<ControlCenterNavItemConfig>& list) {
+      std::unordered_set<std::string> seen;
+      std::erase_if(list, [&seen](const ControlCenterNavItemConfig& item) {
+        if (item.id.empty()) return true;
+        return !seen.insert(item.id).second;
+      });
+      if (list.empty()) return;
+      auto homeIt = std::ranges::find(list, "home", &ControlCenterNavItemConfig::id);
+      if (homeIt == list.end()) {
+        ControlCenterNavItemConfig home;
+        home.id = "home";
+        home.glyph = "home";
+        home.visible = true;
+        list.insert(list.begin(), std::move(home));
+      } else {
+        homeIt->visible = true;
+      }
+    };
+    sanitizeItems(*items);
+
+    const bool seedMode = items->empty();
+
+    auto commit = [ctx, entry, items, sanitizeItems]() {
+      sanitizeItems(*items);
       ctx.setOverride(entry.path, *items);
       ctx.requestRebuild();
+    };
+
+    auto seedDefaults = [catalog, hiddenTabs, featureAvailable](std::vector<ControlCenterNavItemConfig>& list) {
+      if (!list.empty()) return;
+      for (const auto& tab : *catalog) {
+        const std::string key(tab.key);
+        if (key != "home" && std::ranges::contains(hiddenTabs, key)) continue;
+        if (!featureAvailable(key)) continue;
+        ControlCenterNavItemConfig item;
+        item.id = key;
+        item.glyph = std::string(tab.glyph);
+        item.visible = true;
+        list.push_back(std::move(item));
+      }
+    };
+
+    auto commitAdd = [ctx, entry, items, hiddenTabs, sanitizeItems](const std::string& addedId) {
+      sanitizeItems(*items);
+      std::vector<std::pair<std::vector<std::string>, ConfigOverrideValue>> overrides;
+      overrides.emplace_back(entry.path, *items);
+      if (std::ranges::contains(hiddenTabs, addedId)) {
+        auto nextHidden = hiddenTabs;
+        std::erase(nextHidden, addedId);
+        overrides.emplace_back(std::vector<std::string>{"control_center", "hidden_tabs"}, std::move(nextHidden));
+      }
+      if (ctx.setOverrides != nullptr) {
+        ctx.setOverrides(std::move(overrides));
+      } else {
+        ctx.setOverride(entry.path, *items);
+      }
+      ctx.requestRebuild();
+    };
+
+    auto willSeed = [seedMode, hiddenTabs, featureAvailable](std::string_view key) {
+      if (!seedMode) return false;
+      if (key != "home" && std::ranges::contains(hiddenTabs, std::string(key))) return false;
+      return featureAvailable(key);
+    };
+
+    auto makeAddOptions = [items, catalog, hiddenTabs, featureAvailable, willSeed]() {
+      std::vector<SelectOption> options;
+      options.reserve(catalog->size());
+      for (const auto& tab : *catalog) {
+        const std::string key(tab.key);
+        const auto used = std::ranges::find(*items, key, &ControlCenterNavItemConfig::id);
+        const bool isUsed = used != items->end();
+        const bool isSeeded = !isUsed && willSeed(key);
+        bool enabled = true;
+        std::string description;
+        if (key == "home") {
+          enabled = false;
+          description = i18n::tr("settings.controls.control-center-nav.home-locked");
+        } else if (isUsed) {
+          enabled = false;
+          description = used->visible ? i18n::tr("settings.controls.control-center-nav.already-added")
+                                      : i18n::tr("settings.controls.control-center-nav.already-added-hidden");
+        } else if (isSeeded) {
+          enabled = false;
+          description = i18n::tr("settings.controls.control-center-nav.seed-already");
+        } else if (std::ranges::contains(hiddenTabs, key)) {
+          description = i18n::tr("settings.controls.control-center-nav.hidden-will-enable");
+        } else if (!featureAvailable(key)) {
+          description = i18n::tr("settings.controls.control-center-nav.unavailable-warning");
+        }
+        options.push_back(
+            SelectOption{
+                .value = key,
+                .label = i18n::tr(tab.titleKey),
+                .description = std::move(description),
+                .icon = std::string(tab.glyph),
+                .enabled = enabled,
+            }
+        );
+      }
+      return options;
+    };
+
+    const auto addOptions = makeAddOptions();
+    const bool hasAddableOption =
+        std::ranges::any_of(addOptions, [](const SelectOption& option) { return option.enabled; });
+    const bool addEnabled = seedMode || hasAddableOption;
+
+    const std::string chooseIconText = i18n::tr("settings.controls.control-center-nav.icon");
+    const std::string chooseIconTitle = i18n::tr("settings.controls.control-center-nav.choose-icon");
+    const std::string chooseTabText = i18n::tr(
+        seedMode ? "settings.controls.control-center-nav.seed-pick-extra"
+                 : "settings.controls.control-center-nav.choose-tab"
+    );
+    const std::string confirmText = i18n::tr(
+        seedMode ? "settings.controls.control-center-nav.seed-confirm"
+                 : "settings.controls.control-center-nav.confirm"
+    );
+
+    struct DraftState {
+      std::string id;
+      std::string glyph;
+      bool glyphCustom = false;
+      Flex* card = nullptr;
+      Button* tabButton = nullptr;
+      Button* iconButton = nullptr;
+      Input* labelInput = nullptr;
+      Button* confirmButton = nullptr;
+      Label* hint = nullptr;
+    };
+    auto draft = std::make_shared<DraftState>();
+
+    auto resetDraft = [draft, chooseTabText, chooseIconText, confirmText, seedMode]() {
+      draft->id.clear();
+      draft->glyph.clear();
+      draft->glyphCustom = false;
+      if (draft->card != nullptr) draft->card->setVisible(false);
+      if (draft->tabButton != nullptr) {
+        draft->tabButton->setText(chooseTabText);
+        draft->tabButton->setGlyph("search");
+      }
+      if (draft->iconButton != nullptr) {
+        draft->iconButton->setText(chooseIconText);
+        draft->iconButton->setGlyph("apps");
+      }
+      if (draft->labelInput != nullptr) draft->labelInput->setValue("");
+      if (draft->confirmButton != nullptr) {
+        draft->confirmButton->setText(confirmText);
+        draft->confirmButton->setEnabled(seedMode);
+      }
+      if (draft->hint != nullptr) draft->hint->setVisible(false);
+    };
+
+    auto addDraftItem = [items, draft, seedMode, seedDefaults, commit, commitAdd, defaultGlyph]() {
+      const std::string label =
+          draft->labelInput != nullptr ? StringUtils::trim(draft->labelInput->value()) : std::string{};
+      if (seedMode) {
+        seedDefaults(*items);
+        if (!draft->id.empty()) {
+          const bool already = std::ranges::any_of(*items, [&](const ControlCenterNavItemConfig& item) {
+            return item.id == draft->id;
+          });
+          if (!already) {
+            ControlCenterNavItemConfig item;
+            item.id = draft->id;
+            item.glyph = draft->glyph.empty() ? defaultGlyph(draft->id) : draft->glyph;
+            item.label = label;
+            item.visible = true;
+            items->push_back(std::move(item));
+            commitAdd(draft->id);
+            return;
+          }
+        }
+        commit();
+        return;
+      }
+      if (draft->id.empty()) return;
+      const bool already = std::ranges::any_of(*items, [&](const ControlCenterNavItemConfig& item) {
+        return item.id == draft->id;
+      });
+      if (already) {
+        if (draft->hint != nullptr) {
+          draft->hint->setText(i18n::tr("settings.controls.control-center-nav.duplicate"));
+          draft->hint->setVisible(true);
+        }
+        return;
+      }
+      ControlCenterNavItemConfig item;
+      item.id = draft->id;
+      item.glyph = draft->glyph.empty() ? defaultGlyph(draft->id) : draft->glyph;
+      item.label = label;
+      item.visible = true;
+      items->push_back(std::move(item));
+      commitAdd(draft->id);
+    };
+
+    auto openTabPicker = [ctx, draft, addOptions, catalog]() {
+      if (ctx.openSearchPickerPopup == nullptr) return;
+      ctx.openSearchPickerPopup(
+          SearchPickerOpenRequest{
+              .title = i18n::tr("settings.controls.control-center-nav.choose-tab"),
+              .options = addOptions,
+              .placeholder = i18n::tr("settings.controls.control-center-nav.search-tab"),
+              .emptyText = i18n::tr("settings.controls.control-center-nav.none-available"),
+              .onSelect = [draft, catalog](const std::string& value) {
+                const auto tabIt = std::ranges::find_if(*catalog, [&](const ControlCenterPanel::TabInfo& tab) {
+                  return tab.key == std::string_view(value);
+                });
+                if (tabIt == catalog->end()) return;
+                draft->id = value;
+                if (!draft->glyphCustom) {
+                  draft->glyph = std::string(tabIt->glyph);
+                  if (draft->iconButton != nullptr) {
+                    draft->iconButton->setText(draft->glyph);
+                    draft->iconButton->setGlyph(draft->glyph);
+                  }
+                }
+                if (draft->tabButton != nullptr) {
+                  draft->tabButton->setText(i18n::tr(tabIt->titleKey));
+                  draft->tabButton->setGlyph(tabIt->glyph);
+                }
+                if (draft->confirmButton != nullptr) draft->confirmButton->setEnabled(true);
+                if (draft->hint != nullptr) draft->hint->setVisible(false);
+              },
+          }
+      );
     };
 
     for (std::size_t i = 0; i < items->size(); ++i) {
       auto row = ui::column({.align = FlexAlign::Stretch, .gap = Style::spaceXs * scale, .fillWidth = true});
       auto top = ui::row({.align = FlexAlign::Center, .gap = Style::spaceXs * scale, .fillWidth = true});
-      top->addChild(makeLabel((*items)[i].id.empty() ? std::string("item") : (*items)[i].id,
+      const std::string currentId = (*items)[i].id;
+      const bool isHome = currentId == "home";
+      top->addChild(makeLabel(tabLabel(currentId.empty() ? "item" : currentId),
                               Style::fontSizeCaption * scale, colorSpecFromRole(ColorRole::OnSurfaceVariant), FontWeight::Bold));
       { auto sp = ui::spacer(); sp->setFlexGrow(1.0F); top->addChild(std::move(sp)); }
       auto mkBtn = [&](const char* glyph, std::function<void()> onClick) {
@@ -1576,47 +1830,251 @@ namespace settings {
                                   .variant = ButtonVariant::Ghost, .minWidth = Style::controlHeightSm * scale,
                                   .minHeight = Style::controlHeightSm * scale, .onClick = std::move(onClick)}));
       };
-      mkBtn("arrow-up", [items, i, rebuild] { if (i > 0) { std::swap((*items)[i - 1], (*items)[i]); rebuild(); } });
-      mkBtn("arrow-down", [items, i, rebuild] { if (i + 1 < items->size()) { std::swap((*items)[i], (*items)[i + 1]); rebuild(); } });
-      mkBtn("trash", [items, i, rebuild] { items->erase(items->begin() + static_cast<std::ptrdiff_t>(i)); rebuild(); });
+      mkBtn("arrow-up", [items, i, commit] { if (i > 0) { std::swap((*items)[i - 1], (*items)[i]); commit(); } });
+      mkBtn("arrow-down", [items, i, commit] { if (i + 1 < items->size()) { std::swap((*items)[i], (*items)[i + 1]); commit(); } });
+      if (!isHome) {
+        mkBtn("trash", [items, i, commit] { items->erase(items->begin() + static_cast<std::ptrdiff_t>(i)); commit(); });
+      }
       row->addChild(std::move(top));
 
       auto fields = ui::row({.align = FlexAlign::Center, .gap = Style::spaceXs * scale, .fillWidth = true});
-      auto glyphIn = ui::input({.placeholder = "glyph", .fontSize = Style::fontSizeBody * scale,
-                                .controlHeight = Style::controlHeightSm * scale, .horizontalPadding = Style::spaceSm * scale,
-                                .width = 120.0F * scale, .height = Style::controlHeightSm * scale});
-      glyphIn->setValue((*items)[i].glyph);
-      Input* glyphPtr = glyphIn.get();
-      glyphIn->setOnSubmit([items, i, glyphPtr, rebuild](const std::string&) { (*items)[i].glyph = glyphPtr->value(); rebuild(); });
-      glyphIn->setOnFocusLoss([items, i, glyphPtr, rebuild] { (*items)[i].glyph = glyphPtr->value(); rebuild(); });
-      fields->addChild(std::move(glyphIn));
 
-      auto labelIn = ui::input({.placeholder = "etiqueta", .fontSize = Style::fontSizeBody * scale,
+      std::vector<SelectOption> idOptions;
+      std::size_t selectedId = 0;
+      bool foundSelected = false;
+      for (const auto& tab : *catalog) {
+        const bool usedByOther = std::ranges::any_of(*items, [&](const ControlCenterNavItemConfig& it) {
+          return &it != &(*items)[i] && it.id == tab.key;
+        });
+        if (usedByOther) {
+          continue;
+        }
+        if (std::string(tab.key) == currentId) {
+          selectedId = idOptions.size();
+          foundSelected = true;
+        }
+        idOptions.push_back(SelectOption{.value = std::string(tab.key), .label = i18n::tr(tab.titleKey), .icon = std::string(tab.glyph)});
+      }
+      if (!foundSelected && !currentId.empty()) {
+        idOptions.insert(idOptions.begin(), SelectOption{.value = currentId, .label = tabLabel(currentId), .icon = defaultGlyph(currentId)});
+        selectedId = 0;
+      }
+      auto idSelect = ui::select({
+          .options = [&] { std::vector<std::string> labels; labels.reserve(idOptions.size()); for (const auto& o : idOptions) labels.push_back(o.label); return labels; }(),
+          .selectedIndex = idOptions.empty() ? std::nullopt : std::optional<std::size_t>(selectedId),
+          .placeholder = i18n::tr("settings.controls.control-center-nav.tab"),
+          .fontSize = Style::fontSizeBody * scale,
+          .controlHeight = Style::controlHeightSm * scale,
+          .enabled = !isHome,
+          .width = 150.0F * scale,
+          .height = Style::controlHeightSm * scale,
+          .onSelectionChanged = [items, i, idOptions, commit, defaultGlyph](std::size_t index, std::string_view) {
+            if (index >= idOptions.size()) return;
+            auto& item = (*items)[i];
+            const std::string previousDefault = defaultGlyph(item.id);
+            const bool glyphWasDefault = item.glyph.empty() || item.glyph == previousDefault;
+            item.id = idOptions[index].value;
+            if (glyphWasDefault) item.glyph = defaultGlyph(item.id);
+            commit();
+          },
+      });
+      fields->addChild(std::move(idSelect));
+
+      const std::string currentGlyph = (*items)[i].glyph.empty() ? defaultGlyph(currentId) : (*items)[i].glyph;
+      Button* glyphPickBtnPtr = nullptr;
+      auto glyphPickBtn = ui::button({
+          .out = &glyphPickBtnPtr,
+          .text = currentGlyph,
+          .glyph = currentGlyph,
+          .glyphSize = Style::fontSizeBody * scale,
+          .controlHeight = Style::controlHeightSm * scale,
+          .contentAlign = ButtonContentAlign::Start,
+          .variant = ButtonVariant::Default,
+          .tooltip = chooseIconTitle,
+          .minWidth = 120.0F * scale,
+          .maxWidth = 200.0F * scale,
+          .paddingH = Style::spaceSm * scale,
+          .gap = Style::spaceXs * scale,
+          .styleRadius = Style::radiusSm,
+          .styleRadiusScale = scale,
+      });
+      glyphPickBtn->setOnClick([items, i, glyphPickBtnPtr, commit, defaultGlyph, chooseIconTitle] {
+        GlyphPickerDialogOptions options;
+        options.title = chooseIconTitle;
+        const std::string initial = (*items)[i].glyph.empty() ? defaultGlyph((*items)[i].id) : (*items)[i].glyph;
+        options.initialGlyph = initial;
+        (void)GlyphPickerDialog::open(std::move(options), [items, i, glyphPickBtnPtr, commit](std::optional<GlyphPickerResult> result) {
+          if (!result.has_value()) {
+            return;
+          }
+          (*items)[i].glyph = result->name;
+          glyphPickBtnPtr->setText(result->name);
+          glyphPickBtnPtr->setGlyph(result->name);
+          commit();
+        });
+      });
+      fields->addChild(std::move(glyphPickBtn));
+
+      auto labelIn = ui::input({.placeholder = i18n::tr("settings.controls.control-center-nav.label-placeholder"),
+                                .fontSize = Style::fontSizeBody * scale,
                                 .controlHeight = Style::controlHeightSm * scale, .horizontalPadding = Style::spaceSm * scale,
                                 .height = Style::controlHeightSm * scale, .flexGrow = 1.0F});
       labelIn->setValue((*items)[i].label);
       Input* labelPtr = labelIn.get();
-      labelIn->setOnSubmit([items, i, labelPtr, rebuild](const std::string&) { (*items)[i].label = labelPtr->value(); rebuild(); });
-      labelIn->setOnFocusLoss([items, i, labelPtr, rebuild] { (*items)[i].label = labelPtr->value(); rebuild(); });
+      auto commitLabel = [items, i, labelPtr, commit]() {
+        const std::string next = StringUtils::trim(labelPtr->value());
+        auto& stored = (*items)[i].label;
+        if (next == stored) return;
+        stored = next;
+        commit();
+      };
+      labelIn->setOnSubmit([commitLabel](const std::string&) { commitLabel(); });
+      labelIn->setOnFocusLoss(commitLabel);
       fields->addChild(std::move(labelIn));
 
-      auto vis = ui::toggle({.checked = (*items)[i].visible, .scale = scale, .onChange = [items, i, rebuild](bool v) { (*items)[i].visible = v; rebuild(); }});
-      fields->addChild(std::move(vis));
+      if (isHome) {
+        fields->addChild(ui::toggle({.checked = true, .enabled = false, .scale = scale}));
+      } else {
+        fields->addChild(ui::toggle({.checked = (*items)[i].visible, .scale = scale,
+                                     .onChange = [items, i, commit](bool v) { (*items)[i].visible = v; commit(); }}));
+      }
       row->addChild(std::move(fields));
       block->addChild(std::move(row));
     }
 
-    auto addRow = ui::row({.align = FlexAlign::Center, .gap = Style::spaceXs * scale, .fillWidth = true});
-    addRow->addChild(ui::button({.text = "Añadir elemento", .glyph = "add", .fontSize = Style::fontSizeCaption * scale,
-                                 .variant = ButtonVariant::Default, .minHeight = Style::controlHeightSm * scale,
-                                 .onClick = [items, rebuild] {
-                                   ControlCenterNavItemConfig item;
-                                   item.id = "home";
-                                   item.visible = true;
-                                   items->push_back(std::move(item));
-                                   rebuild();
-                                 }}));
-    block->addChild(std::move(addRow));
+    auto showDraft = [ctx, draft, seedMode]() {
+      if (draft->card == nullptr) return;
+      draft->card->setVisible(true);
+      if (draft->hint != nullptr) draft->hint->setVisible(false);
+      if (seedMode) {
+        if (ctx.focusArea != nullptr && draft->confirmButton != nullptr) {
+          ctx.focusArea(draft->confirmButton->inputArea());
+        }
+      }
+    };
+
+    auto addButton = ui::button({
+        .text = i18n::tr(seedMode ? "settings.controls.control-center-nav.seed-action"
+                                  : "settings.controls.control-center-nav.add"),
+        .glyph = seedMode ? "list" : "add",
+        .fontSize = Style::fontSizeCaption * scale,
+        .enabled = addEnabled,
+        .variant = ButtonVariant::Default,
+        .tooltip = seedMode ? i18n::tr("settings.controls.control-center-nav.seed-action-tooltip")
+                            : (addEnabled ? std::string{} : i18n::tr("settings.controls.control-center-nav.none-available")),
+        .minHeight = Style::controlHeightSm * scale,
+        .onClick = [showDraft, openTabPicker, seedMode]() {
+          showDraft();
+          if (!seedMode) openTabPicker();
+        },
+    });
+    block->addChild(std::move(addButton));
+
+    auto draftCard = ui::column({
+        .out = &draft->card,
+        .align = FlexAlign::Stretch,
+        .gap = Style::spaceXs * scale,
+        .paddingV = Style::spaceXs * scale,
+        .paddingH = Style::spaceSm * scale,
+        .fill = colorSpecFromRole(ColorRole::SurfaceContainer),
+        .radius = Style::radiusSm * scale,
+        .visible = false,
+    });
+    draftCard->addChild(makeLabel(
+        i18n::tr(seedMode ? "settings.controls.control-center-nav.seed-title"
+                          : "settings.controls.control-center-nav.add-title"),
+        Style::fontSizeCaption * scale, colorSpecFromRole(ColorRole::OnSurfaceVariant), FontWeight::Bold
+    ));
+    if (seedMode) {
+      draftCard->addChild(makeLabel(
+          i18n::tr("settings.controls.control-center-nav.seed-hint"),
+          Style::fontSizeCaption * scale, colorSpecFromRole(ColorRole::OnSurfaceVariant)
+      ));
+    }
+
+    auto draftFields = ui::row({.align = FlexAlign::Center, .gap = Style::spaceXs * scale, .fillWidth = true});
+    auto draftTabButton = ui::button({
+        .out = &draft->tabButton,
+        .text = chooseTabText,
+        .glyph = "search",
+        .fontSize = Style::fontSizeBody * scale,
+        .contentAlign = ButtonContentAlign::Start,
+        .variant = ButtonVariant::Default,
+        .minHeight = Style::controlHeightSm * scale,
+        .paddingH = Style::spaceSm * scale,
+        .gap = Style::spaceXs * scale,
+        .flexGrow = 1.2F,
+        .onClick = openTabPicker,
+    });
+    draftFields->addChild(std::move(draftTabButton));
+
+    auto draftIconButton = ui::button({
+        .out = &draft->iconButton,
+        .text = chooseIconText,
+        .glyph = "apps",
+        .glyphSize = Style::fontSizeBody * scale,
+        .controlHeight = Style::controlHeightSm * scale,
+        .variant = ButtonVariant::Default,
+        .minWidth = 120.0F * scale,
+        .maxWidth = 180.0F * scale,
+        .paddingH = Style::spaceSm * scale,
+        .gap = Style::spaceXs * scale,
+        .onClick = [draft, chooseIconTitle] {
+          GlyphPickerDialogOptions options;
+          options.title = chooseIconTitle;
+          options.initialGlyph = draft->glyph.empty() ? "apps" : draft->glyph;
+          (void)GlyphPickerDialog::open(std::move(options), [draft](std::optional<GlyphPickerResult> result) {
+            if (!result.has_value()) return;
+            draft->glyph = result->name;
+            draft->glyphCustom = true;
+            if (draft->iconButton != nullptr) {
+              draft->iconButton->setText(draft->glyph);
+              draft->iconButton->setGlyph(draft->glyph);
+            }
+          });
+        },
+    });
+    draftFields->addChild(std::move(draftIconButton));
+
+    auto draftLabelInput = ui::input({
+        .out = &draft->labelInput,
+        .placeholder = i18n::tr("settings.controls.control-center-nav.label-placeholder"),
+        .fontSize = Style::fontSizeBody * scale,
+        .controlHeight = Style::controlHeightSm * scale,
+        .horizontalPadding = Style::spaceSm * scale,
+        .height = Style::controlHeightSm * scale,
+        .flexGrow = 1.0F,
+    });
+    draftFields->addChild(std::move(draftLabelInput));
+
+    draftFields->addChild(ui::button({
+        .out = &draft->confirmButton,
+        .text = confirmText,
+        .glyph = "check",
+        .fontSize = Style::fontSizeCaption * scale,
+        .enabled = seedMode,
+        .variant = ButtonVariant::Primary,
+        .minHeight = Style::controlHeightSm * scale,
+        .onClick = addDraftItem,
+    }));
+    draftFields->addChild(ui::button({
+        .text = i18n::tr("common.actions.cancel"),
+        .fontSize = Style::fontSizeCaption * scale,
+        .variant = ButtonVariant::Ghost,
+        .minHeight = Style::controlHeightSm * scale,
+        .onClick = resetDraft,
+    }));
+    draftCard->addChild(std::move(draftFields));
+
+    draftCard->addChild(ui::label({
+        .out = &draft->hint,
+        .text = "",
+        .fontSize = Style::fontSizeCaption * scale,
+        .color = colorSpecFromRole(ColorRole::Error),
+        .maxLines = 2,
+        .visible = false,
+    }));
+    block->addChild(std::move(draftCard));
     section.addChild(std::move(block));
   }
 

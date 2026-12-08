@@ -217,21 +217,6 @@ namespace settings {
       return joined;
     }
 
-    std::string metadataLine(const aurora::config::PresetMetadata& meta) {
-      std::string line;
-      if (!meta.version.empty()) {
-        line = std::format("v{}", meta.version);
-      }
-      if (!meta.author.empty()) {
-        if (!line.empty()) {
-          line += " · ";
-        }
-        line += meta.author;
-      }
-      return line;
-    }
-
-
     void addLibraryTab(Flex& parent, SettingsPresetsContext& ctx) {
       const float scale = ctx.scale;
       const auto configDir = ctx.configDir;
@@ -263,49 +248,24 @@ namespace settings {
       ));
       toolbar->addChild(actionButton(
           scale, i18n::tr("settings.presets.actions.import"), "folder-open", ButtonVariant::Default, true,
-          [configDir, configService = ctx.configService, reload] {
-            FileDialogOptions options;
-            options.mode = FileDialogMode::SelectFolder;
-            options.title = i18n::tr("settings.presets.actions.import");
-            (void)FileDialog::open(
-                std::move(options),
-                [configDir, configService, reload](std::optional<std::filesystem::path> picked) {
-                  if (!picked.has_value()) {
-                    return;
-                  }
-                  const auto result = PresetManager::importBundle(configDir, *picked);
-                  if (!result.ok) {
-                    notify::error("Aurora", i18n::tr("settings.presets.library.error"), result.message);
-                    return;
-                  }
-                  clearPresetOverrides(configService, *picked);
-                  notify::info("Aurora", i18n::tr("settings.presets.library.imported"), result.message);
-                  if (reload) {
-                    reload();
-                  }
-                }
-            );
-          }
-      ));
-      toolbar->addChild(actionButton(
-          scale, i18n::tr("settings.presets.actions.import-file"), "file-upload", ButtonVariant::Default, true,
-          [configDir, configService = ctx.configService, reload] {
+          [configDir, configService = ctx.configService, reload, stateDir] {
             FileDialogOptions options;
             options.mode = FileDialogMode::Open;
-            options.title = i18n::tr("settings.presets.actions.import-file");
-            options.extensions = {".toml"};
+            options.title = i18n::tr("settings.presets.actions.import");
+            options.extensions = {".tar.gz", ".tgz"};
+            options.startDirectory = configDir;
             (void)FileDialog::open(
                 std::move(options),
-                [configDir, configService, reload](std::optional<std::filesystem::path> picked) {
+                [configDir, configService, reload, stateDir](std::optional<std::filesystem::path> picked) {
                   if (!picked.has_value()) {
                     return;
                   }
-                  const auto result = PresetManager::importPreset(configDir, *picked);
+                  const auto result = PresetManager::importBundle(configDir, *picked, stateDir);
                   if (!result.ok) {
                     notify::error("Aurora", i18n::tr("settings.presets.library.error"), result.message);
                     return;
                   }
-                  clearPresetOverrides(configService, *picked);
+                  clearPresetOverrides(configService, PresetManager::presetPath(configDir));
                   notify::info("Aurora", i18n::tr("settings.presets.library.imported"), result.message);
                   if (reload) {
                     reload();
@@ -316,28 +276,31 @@ namespace settings {
       ));
       toolbar->addChild(actionButton(
           scale, i18n::tr("settings.presets.actions.export"), "download", ButtonVariant::Default, true,
-          [configDir, stateDir, reload] {
+          [configDir, settingsPath = ctx.settingsPath] {
             FileDialogOptions options;
-            options.mode = FileDialogMode::SelectFolder;
+            options.mode = FileDialogMode::Save;
             options.title = i18n::tr("settings.presets.actions.export");
             options.startDirectory = configDir;
+            options.defaultFilename = "aurora-preset.tar.gz";
+            options.extensions = {".tar.gz", ".tgz"};
             (void)FileDialog::open(
                 std::move(options),
-                [configDir, stateDir, reload](std::optional<std::filesystem::path> picked) {
+                [configDir, settingsPath](std::optional<std::filesystem::path> picked) {
                   if (!picked.has_value()) {
                     return;
                   }
+                  auto out = *picked;
+                  if (!out.filename().string().ends_with(".tar.gz") && !out.filename().string().ends_with(".tgz")) {
+                    out += ".tar.gz";
+                  }
                   const auto result = PresetManager::exportBundle(
-                      configDir, stateDir, *picked, {}, CredentialExportMode::Omit
+                      configDir, settingsPath, out, {}, CredentialExportMode::Omit
                   );
                   if (!result.ok) {
                     notify::error("Aurora", i18n::tr("settings.presets.library.error"), result.message);
                     return;
                   }
                   notify::info("Aurora", i18n::tr("settings.presets.library.exported"), result.message);
-                  if (reload) {
-                    reload();
-                  }
                 }
             );
           }
@@ -364,16 +327,28 @@ namespace settings {
             ? i18n::tr("settings.presets.library.fallback-description")
             : entry.metadata.description;
         const auto path = entry.path;
-        const auto sections = sectionNames(path);
-        std::string meta = metadataLine(entry.metadata);
-        if (!sections.empty()) {
-          if (!meta.empty()) {
-            meta += " · ";
-          }
-          meta += i18n::tr("settings.presets.library.sections", "sections", joinSections(sections));
-        }
-
+        const bool bundled = path.string().find("/assets/") != std::string::npos
+            || path.string().find("visual-pack-manager/presets") != std::string::npos;
+        const std::string meta = bundled ? i18n::tr("settings.presets.library.badge-bundled")
+                                         : i18n::tr("settings.presets.library.badge-local");
         std::vector<std::unique_ptr<Button>> actions;
+        actions.push_back(actionButton(
+            scale, i18n::tr("settings.presets.actions.apply"), "palette", ButtonVariant::Primary, true,
+            [configDir, configService = ctx.configService, path, display, reload, stateDir] {
+              const auto result = path.filename() == "preset.toml"
+                  ? PresetManager::importBundle(configDir, path.parent_path(), stateDir)
+                  : PresetManager::importPreset(configDir, path, stateDir);
+              if (!result.ok) {
+                notify::error("Aurora", i18n::tr("settings.presets.library.error"), result.message);
+                return;
+              }
+              clearPresetOverrides(configService, path);
+              notify::info("Aurora", i18n::tr("settings.presets.library.applied"), display);
+              if (reload) {
+                reload();
+              }
+            }
+        ));
         actions.push_back(actionButton(
             scale, i18n::tr("settings.presets.actions.preview"), "eye", ButtonVariant::Default, true,
             [configDir, path, display] {
@@ -393,23 +368,23 @@ namespace settings {
               );
             }
         ));
-        actions.push_back(actionButton(
-            scale, i18n::tr("settings.presets.actions.apply"), "palette", ButtonVariant::Primary, true,
-            [configDir, configService = ctx.configService, path, display, reload] {
-              const auto result = path.filename() == "preset.toml"
-                  ? PresetManager::importBundle(configDir, path.parent_path())
-                  : PresetManager::importPreset(configDir, path);
-              if (!result.ok) {
-                notify::error("Aurora", i18n::tr("settings.presets.library.error"), result.message);
-                return;
+        if (!bundled) {
+          actions.push_back(actionButton(
+              scale, i18n::tr("settings.presets.actions.delete"), "trash", ButtonVariant::Destructive, true,
+              [configDir, path, display, reload] {
+                const auto target = path.filename() == "preset.toml" ? path.parent_path() : path;
+                const auto result = PresetManager::deletePresetEntry(configDir, target);
+                if (!result.ok) {
+                  notify::error("Aurora", i18n::tr("settings.presets.library.error"), result.message);
+                  return;
+                }
+                notify::info("Aurora", i18n::tr("settings.presets.library.deleted"), display);
+                if (reload) {
+                  reload();
+                }
               }
-              clearPresetOverrides(configService, path);
-              notify::info("Aurora", i18n::tr("settings.presets.library.applied"), display);
-              if (reload) {
-                reload();
-              }
-            }
-        ));
+          ));
+        }
         addCard(parent, scale, display, description, std::move(meta), std::move(actions));
       }
     }
@@ -732,13 +707,14 @@ namespace settings {
     });
     heroActions->addChild(actionButton(
         scale, i18n::tr("settings.presets.actions.apply"), "palette", ButtonVariant::Default, !active.name.empty(),
-        [configDir = ctx.configDir, configService = ctx.configService, active, reload = ctx.reloadConfig] {
+        [configDir = ctx.configDir, configService = ctx.configService, active, reload = ctx.reloadConfig,
+         stateDir = ctx.stateDir] {
           if (active.name.empty()) {
             return;
           }
           const auto result = active.bundle
-              ? PresetManager::importBundle(configDir, active.bundleDir)
-              : PresetManager::importPreset(configDir, PresetManager::presetPath(configDir));
+              ? PresetManager::importBundle(configDir, active.bundleDir, stateDir)
+              : PresetManager::importPreset(configDir, PresetManager::presetPath(configDir), stateDir);
           if (!result.ok) {
             notify::error("Aurora", i18n::tr("settings.presets.library.error"), result.message);
             return;

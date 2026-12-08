@@ -31,6 +31,7 @@ namespace settings {
     std::string searchQuery;
     std::function<void(std::string)> setSearchQuery;
     std::vector<scripting::PluginStatus> plugins;
+    std::vector<scripting::PluginStatus> corePlugins;
     std::vector<PluginSourceConfig> sources;
     bool searchActive = false;
     Flex* pageTitleRow = nullptr;

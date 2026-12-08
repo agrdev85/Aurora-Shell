@@ -277,12 +277,12 @@ namespace aurora::config {
       }
 
       if (!userDir.empty()) {
+        mergeRootDir(std::filesystem::path(configDir), visited, out);
         const std::filesystem::path presetPath = userDir / std::string(kAuroraPresetFilename);
         std::error_code presetEc;
         if (std::filesystem::is_regular_file(presetPath, presetEc) && !presetEc) {
           ConfigService::deepMerge(out.merged, loadAndExpand(presetPath, visited, out));
         }
-        mergeRootDir(std::filesystem::path(configDir), visited, out);
       }
       return out;
     }

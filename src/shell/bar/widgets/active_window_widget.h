@@ -83,4 +83,5 @@ private:
   bool m_lastEmptyState = false;
   bool m_iconColorizeRefreshPending = false;
   Signal<>::ScopedConnection m_appIconColorizeConn;
+  Signal<>::ScopedConnection m_paletteConn;
 };
