@@ -31,3 +31,6 @@ docs_archivo/
 
 # Docs formatter dependencies
 node_modules/
+
+# Web/donaciones local (no subir)
+web-aurora-donaciones/

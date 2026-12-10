@@ -644,6 +644,7 @@ struct LockscreenConfig {
   float tintIntensity = 0.3F;
   ColorSpec tintColor = colorSpecFromRole(ColorRole::Surface);
   std::string wallpaper;
+  std::string look;
   std::vector<std::string> monitors;
 
   bool operator==(const LockscreenConfig&) const = default;
@@ -1420,6 +1421,7 @@ struct ShellConfig {
   AnimationConfig animation;
   EffectsConfig effects;
   std::string avatarPath;
+  bool useWallpaperAsAvatar = false;
   bool circularAvatar = true;
   bool settingsShowAdvanced = true;
   bool settingsExpandAllGroups = false;

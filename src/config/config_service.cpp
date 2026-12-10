@@ -783,6 +783,110 @@ bool ConfigService::setStateString(std::string_view owner, std::string_view key,
 
 bool ConfigService::clearStateOwner(std::string_view owner) { return m_stateStore.clearOwner(owner); }
 
+namespace {
+  std::string resolveLookWallpaper(std::string value, const std::filesystem::path& lookDir) {
+    if (value.empty() || value.starts_with("color:")) {
+      return value;
+    }
+    const std::filesystem::path raw(value);
+    if (raw.is_absolute()) {
+      return value;
+    }
+    std::error_code ec;
+    const auto resolved = std::filesystem::weakly_canonical(lookDir / raw, ec);
+    return ec ? (lookDir / raw).lexically_normal().string() : resolved.string();
+  }
+} // namespace
+
+bool ConfigService::applyLockscreenLook(
+    const std::filesystem::path& lookFile, std::string_view lookId, std::string* error
+) {
+  auto fail = [&](std::string message) {
+    if (error != nullptr) {
+      *error = std::move(message);
+    }
+    return false;
+  };
+  if (m_overridesPath.empty()) {
+    return fail("settings.toml path is unavailable");
+  }
+
+  toml::table look;
+  try {
+    look = toml::parse_file(lookFile.string());
+  } catch (const toml::parse_error& e) {
+    return fail(std::format("failed to parse {}: {}", lookFile.string(), e.description()));
+  } catch (const std::exception& e) {
+    return fail(std::format("failed to read {}: {}", lookFile.string(), e.what()));
+  }
+
+  toml::table next = m_overridesTable;
+  if (next["lockscreen"].as_table() == nullptr) {
+    next.insert_or_assign("lockscreen", toml::table{});
+  }
+  auto* lockscreen = next["lockscreen"].as_table();
+  if (lockscreen == nullptr) {
+    return fail("failed to prepare [lockscreen] in settings.toml");
+  }
+
+  static constexpr std::string_view kVisualKeys[] = {
+      "wallpaper", "blurred_desktop", "blur_intensity", "tint_intensity", "tint_color",
+  };
+  const toml::table* visual = look["lockscreen"].as_table();
+  for (const std::string_view key : kVisualKeys) {
+    const toml::node* node = visual != nullptr ? visual->get(key) : nullptr;
+    if (node != nullptr) {
+      lockscreen->insert_or_assign(std::string(key), *node);
+    } else {
+      lockscreen->erase(std::string(key));
+    }
+  }
+  if (visual != nullptr) {
+    if (const auto wallpaper = (*visual)["wallpaper"].value<std::string>()) {
+      lockscreen->insert_or_assign(
+          "wallpaper", resolveLookWallpaper(*wallpaper, lookFile.parent_path())
+      );
+    }
+  }
+  lockscreen->insert_or_assign("look", std::string(lookId));
+
+  if (const toml::table* widgets = look["lockscreen_widgets"].as_table()) {
+    next.insert_or_assign("lockscreen_widgets", *widgets);
+  } else {
+    next.erase("lockscreen_widgets");
+  }
+
+  bool changed = false;
+  if (!commitOverrideTable(std::move(next), &changed)) {
+    return fail(m_lastMutationError.empty() ? "failed to write settings.toml" : m_lastMutationError);
+  }
+  return true;
+}
+
+bool ConfigService::resetLockscreenLook(std::string* error) {
+  if (m_overridesPath.empty()) {
+    if (error != nullptr) {
+      *error = "settings.toml path is unavailable";
+    }
+    return false;
+  }
+
+  toml::table next = m_overridesTable;
+  if (auto* lockscreen = next["lockscreen"].as_table(); lockscreen != nullptr) {
+    lockscreen->erase("look");
+  }
+
+  bool changed = false;
+  if (!commitOverrideTable(std::move(next), &changed)) {
+    if (error != nullptr) {
+      *error = m_lastMutationError.empty() ? "failed to write settings.toml" : m_lastMutationError;
+    }
+    return false;
+  }
+  return true;
+}
+
+
 std::string ConfigService::buildSupportReport() const {
   toml::table root;
 

@@ -1,0 +1,86 @@
+[look]
+id = "minimal"
+name = "Minimal"
+description = "Reloj enorme centrado; login mínimo abajo."
+
+[lockscreen]
+wallpaper = "background.png"
+blurred_desktop = false
+blur_intensity = 0.0
+tint_intensity = 0.0
+tint_color = "#000000"
+
+[lockscreen_widgets]
+enabled = true
+schema_version = 2
+widget_order = ["clock-main", "date-main", "login"]
+
+[lockscreen_widgets.grid]
+visible = false
+cell_size = 16
+major_interval = 4
+[lockscreen_widgets.widget."clock-main"]
+type = "clock"
+cx = 683.0
+cy = 340.0
+box_width = 820.0
+box_height = 220.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."clock-main".settings]
+clock_style = "digital"
+format = "{:%H:%M}"
+center_text = true
+color = "#F8FAFC"
+shadow = false
+background = false
+[lockscreen_widgets.widget."date-main"]
+type = "clock"
+cx = 683.0
+cy = 500.0
+box_width = 700.0
+box_height = 70.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."date-main".settings]
+clock_style = "digital"
+format = "{:%A %d %B}"
+center_text = true
+color = "#A1A1AA"
+shadow = false
+background = false
+[lockscreen_widgets.widget."login"]
+type = "login_box"
+output = "eDP-1"
+cx = 683.0
+cy = 680.0
+box_width = 360.0
+box_height = 130.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."login".settings]
+layout = "compact"
+background_color = "#000000"
+background_opacity = 0.68
+background_radius = 10
+input_opacity = 0.8
+input_radius = 6
+show_session_buttons = false
+show_media = false
+show_media_controls = false
+show_weather = false
+show_login_button = true
+show_password_reveal = true
+show_unlock_hint = false
+show_caps_lock = true
+show_keyboard_layout = true
+center_password_text = false

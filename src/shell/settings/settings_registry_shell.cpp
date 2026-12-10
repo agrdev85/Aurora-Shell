@@ -17,16 +17,25 @@ namespace settings::registry {
   void addShellSettings(std::vector<SettingEntry>& entries, const Config& cfg, const RegistryEnvironment& env) {
     using i18n::tr;
     entries.push_back(makeEntry(
-        SettingsSection::Shell, "general", tr("settings.schema.shell.avatar-path.label"),
-        tr("settings.schema.shell.avatar-path.description"), {"shell", "avatar_path"},
-        TextSetting{
-            .value = env.shellAvatarPath,
-            .placeholder = tr("settings.schema.shell.avatar-path.placeholder"),
-            .browseMode = TextSettingBrowseMode::OpenFile,
-            .browseFileExtensions = DirectoryScanner::imageExtensionFilter(true)
-        },
-        "image picture"
+        SettingsSection::Shell, "general", tr("settings.schema.shell.use-wallpaper-as-avatar.label"),
+        tr("settings.schema.shell.use-wallpaper-as-avatar.description"), {"shell", "use_wallpaper_as_avatar"},
+        ToggleSetting{cfg.shell.useWallpaperAsAvatar}, "avatar wallpaper background sync dynamic"
     ));
+    {
+      auto e = makeEntry(
+          SettingsSection::Shell, "general", tr("settings.schema.shell.avatar-path.label"),
+          tr("settings.schema.shell.avatar-path.description"), {"shell", "avatar_path"},
+          TextSetting{
+              .value = env.shellAvatarPath,
+              .placeholder = tr("settings.schema.shell.avatar-path.placeholder"),
+              .browseMode = TextSettingBrowseMode::OpenFile,
+              .browseFileExtensions = DirectoryScanner::imageExtensionFilter(true)
+          },
+          "image picture"
+      );
+      e.visibleWhen = [](const Config& c) { return !c.shell.useWallpaperAsAvatar; };
+      entries.push_back(std::move(e));
+    }
     entries.push_back(makeEntry(
         SettingsSection::Shell, "general", tr("settings.schema.shell.circular-avatar.label"),
         tr("settings.schema.shell.circular-avatar.description"), {"shell", "circular_avatar"},

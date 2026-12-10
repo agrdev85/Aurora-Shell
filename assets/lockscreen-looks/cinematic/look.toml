@@ -1,0 +1,86 @@
+[look]
+id = "cinematic"
+name = "Cinematic"
+description = "Reloj grande abajo-izquierda; login a la derecha."
+
+[lockscreen]
+wallpaper = "background.png"
+blurred_desktop = false
+blur_intensity = 0.0
+tint_intensity = 0.10
+tint_color = "#120B06"
+
+[lockscreen_widgets]
+enabled = true
+schema_version = 2
+widget_order = ["clock-main", "date-main", "login"]
+
+[lockscreen_widgets.grid]
+visible = false
+cell_size = 16
+major_interval = 4
+[lockscreen_widgets.widget."clock-main"]
+type = "clock"
+cx = 330.0
+cy = 540.0
+box_width = 560.0
+box_height = 170.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."clock-main".settings]
+clock_style = "digital"
+format = "{:%H:%M}"
+center_text = true
+color = "#FFF7ED"
+shadow = true
+background = false
+[lockscreen_widgets.widget."date-main"]
+type = "clock"
+cx = 330.0
+cy = 650.0
+box_width = 560.0
+box_height = 70.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."date-main".settings]
+clock_style = "digital"
+format = "{:%A %d %B}"
+center_text = true
+color = "#FED7AA"
+shadow = false
+background = false
+[lockscreen_widgets.widget."login"]
+type = "login_box"
+output = "eDP-1"
+cx = 1000.0
+cy = 400.0
+box_width = 720.0
+box_height = 220.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."login".settings]
+layout = "regular"
+background_color = "#0B0908"
+background_opacity = 0.78
+background_radius = 14
+input_opacity = 0.75
+input_radius = 8
+show_session_buttons = true
+show_media = false
+show_media_controls = false
+show_weather = false
+show_login_button = true
+show_password_reveal = true
+show_unlock_hint = true
+show_caps_lock = true
+show_keyboard_layout = true
+center_password_text = false

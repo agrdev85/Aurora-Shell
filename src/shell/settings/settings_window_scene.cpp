@@ -2,6 +2,7 @@
 #include "compositors/compositor_detect.h"
 #include "compositors/compositor_platform.h"
 #include "config/config_service.h"
+#include "config/lockscreen_looks.h"
 #include "config/schema/config_schema.h"
 #include "config/schema/engine.h"
 #include "core/deferred_call.h"
@@ -12,6 +13,7 @@
 #include "i18n/i18n.h"
 #include "ipc/ipc_service.h"
 #include "notification/notification_manager.h"
+#include "notification/notifications.h"
 #include "render/render_context.h"
 #include "render/scene/input_area.h"
 #include "render/scene/node.h"
@@ -27,6 +29,7 @@
 #include "shell/settings/settings_content_common.h"
 #include "shell/settings/effects_presets.h"
 #include "shell/settings/settings_content_home.h"
+#include "shell/settings/settings_content_lockscreen_looks.h"
 #include "shell/settings/settings_content_plugins.h"
 #include "shell/settings/settings_content_presets.h"
 #include "shell/settings/settings_navigation.h"
@@ -729,7 +732,8 @@ void SettingsWindow::scrollFocusedAreaIntoView(InputArea* area) {
 settings::RegistryEnvironment SettingsWindow::buildRegistryEnvironment() const {
   settings::RegistryEnvironment env;
   if (m_config != nullptr) {
-    env.shellAvatarPath = shell::resolvedAvatarPath(m_accounts, m_config->config());
+    env.shellAvatarPath =
+        shell::resolvedAvatarPath(m_accounts, m_config->config(), m_config->getPaletteWallpaperPath());
     env.configDirPath = m_config->configDirPath();
   }
   env.niriBackdropSupported = (m_wayland != nullptr && compositors::isNiri());
@@ -1063,6 +1067,55 @@ settings::SettingsContentContext SettingsWindow::makeContentContext(
       .openBarWidgetAddPopup = [this](const std::vector<std::string>& lanePath) { openBarWidgetAddPopup(lanePath); },
       .openSearchPickerPopup =
           [this](settings::SearchPickerOpenRequest request) { openSearchPickerPopup(std::move(request)); },
+      .addLockscreenLooks =
+          [this, &cfg](Flex& section) {
+            if (m_config == nullptr) {
+              return;
+            }
+            Renderer* renderer = m_surface != nullptr ? &m_surface->renderTarget().renderer() : nullptr;
+            settings::addSettingsLockscreenLooks(
+                section,
+                settings::SettingsLockscreenLooksContext{
+                    .config = &cfg,
+                    .configService = m_config,
+                    .renderer = renderer,
+                    .scale = uiScale(),
+                    .searchQuery = m_searchQuery,
+                    .pendingDeleteLookId = m_pendingDeleteLookId,
+                    .requestRebuild = [this] { requestContentRebuild(/*refreshRegistry=*/true); },
+                    .openSaveDialog = [this] { openLockscreenLookSaveDialog(); },
+                    .requestDeleteLook =
+                        [this](std::string id) {
+                          if (m_config == nullptr) {
+                            return;
+                          }
+                          if (m_pendingDeleteLookId != id) {
+                            m_pendingDeleteLookId = std::move(id);
+                            requestContentRebuild(/*refreshRegistry=*/true);
+                            return;
+                          }
+                          const auto result = aurora::config::deleteLockscreenLook(*m_config, id);
+                          m_pendingDeleteLookId.clear();
+                          if (!result.ok) {
+                            notify::error(
+                                "Aurora", i18n::tr("settings.lockscreen.looks.error"), result.message
+                            );
+                            requestContentRebuild(/*refreshRegistry=*/true);
+                          } else {
+                            if (!result.message.empty()) {
+                              notify::error(
+                                  "Aurora", i18n::tr("settings.lockscreen.looks.error"), result.message
+                              );
+                            }
+                            notify::info(
+                                "Aurora", i18n::tr("settings.lockscreen.looks.deleted"), id
+                            );
+                            requestSceneRebuild();
+                          }
+                        },
+                }
+            );
+          },
       .setOverride = setOverride,
       .setOverrides = setOverrides,
       .clearOverride = clearOverride,

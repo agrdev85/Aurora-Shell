@@ -1,0 +1,86 @@
+[look]
+id = "gnome"
+name = "GNOME"
+description = "Hora y fecha centradas arriba; login compacto centrado abajo."
+
+[lockscreen]
+wallpaper = "aurora-shell-wallpaper1.png"
+blurred_desktop = false
+blur_intensity = 0.0
+tint_intensity = 0.12
+tint_color = "#081A33"
+
+[lockscreen_widgets]
+enabled = true
+schema_version = 2
+widget_order = ["clock-main", "date-main", "login"]
+
+[lockscreen_widgets.grid]
+visible = false
+cell_size = 16
+major_interval = 4
+[lockscreen_widgets.widget."clock-main"]
+type = "clock"
+cx = 683.0
+cy = 250.0
+box_width = 700.0
+box_height = 170.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."clock-main".settings]
+clock_style = "digital"
+format = "{:%H:%M}"
+center_text = true
+color = "#FFFFFF"
+shadow = true
+background = false
+[lockscreen_widgets.widget."date-main"]
+type = "clock"
+cx = 683.0
+cy = 360.0
+box_width = 700.0
+box_height = 70.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."date-main".settings]
+clock_style = "digital"
+format = "{:%A %d %B}"
+center_text = true
+color = "#DCEBFF"
+shadow = false
+background = false
+[lockscreen_widgets.widget."login"]
+type = "login_box"
+output = "eDP-1"
+cx = 683.0
+cy = 675.0
+box_width = 360.0
+box_height = 140.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."login".settings]
+layout = "compact"
+background_color = "#1E293B"
+background_opacity = 0.72
+background_radius = 24
+input_opacity = 0.7
+input_radius = 10
+show_session_buttons = false
+show_media = false
+show_media_controls = false
+show_weather = false
+show_login_button = true
+show_password_reveal = true
+show_unlock_hint = false
+show_caps_lock = true
+show_keyboard_layout = true
+center_password_text = false

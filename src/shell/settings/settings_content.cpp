@@ -703,6 +703,15 @@ namespace settings {
             .onReject = notifyKeybindRejected,
             .configure = configureGridRecorder,
         });
+        const std::string serializedChord = keyChordToString(keybinds.items[i]);
+        const auto duplicateIt = keybinds.duplicates.find(serializedChord);
+        const bool duplicate = duplicateIt != keybinds.duplicates.end();
+        std::string duplicateMessage;
+        if (duplicate) {
+          duplicateMessage = i18n::tr(
+              "settings.schema.keybinds.duplicate.tooltip", "action", duplicateIt->second, "chord", serializedChord
+          );
+        }
         row->addChild(std::move(recorder));
 
         auto removeBtn = ui::button({
@@ -727,6 +736,13 @@ namespace settings {
         row->addChild(std::move(removeBtn));
 
         list->addChild(std::move(row));
+
+        if (duplicate) {
+          list->addChild(makeLabel(
+              duplicateMessage, Style::fontSizeCaption * scale, colorSpecFromRole(ColorRole::Error),
+              FontWeight::Normal
+          ));
+        }
       }
 
       const bool canAdd = (keybinds.maxItems == 0 || keybinds.items.size() < keybinds.maxItems);
@@ -1373,6 +1389,15 @@ namespace settings {
         }
       }
     }
+    // The lock screen look gallery is a synthetic group: it has no registry entries, so it is
+    // appended here to get its own pill and collapsible card like the rest of the page groups.
+    const bool showLockscreenLooksGroup =
+        ctx.searchQuery.empty() && selectedSettingsSection == SettingsSection::LockScreen &&
+        ctx.addLockscreenLooks != nullptr && !pageGroupKeys.empty();
+    if (showLockscreenLooksGroup
+        && std::find(pageGroupKeys.begin(), pageGroupKeys.end(), "looks") == pageGroupKeys.end()) {
+      pageGroupKeys.emplace_back("looks");
+    }
     const bool collapsibleGroups = ctx.searchQuery.empty() && !pageGroupKeys.empty();
     std::unordered_set<std::string>* expandedGroups = nullptr;
     if (collapsibleGroups) {
@@ -1584,6 +1609,23 @@ namespace settings {
       while (activeKeybindRowCount < kKeybindsPerRow) {
         activeKeybindRow->addChild(ui::row({.fillWidth = true, .flexGrow = 1.0F}));
         ++activeKeybindRowCount;
+      }
+    }
+
+    if (showLockscreenLooksGroup && activeSection != nullptr && expandedGroups != nullptr && ctx.addLockscreenLooks) {
+      Flex* looksBody = addSettingsGroupCard(
+          SettingsGroupCardProps{
+              .parent = *activeSection,
+              .group = "looks",
+              .title = groupLabel("looks"),
+              .scale = scale,
+              .expandedGroups = *expandedGroups,
+              .pill = pillByGroup["looks"],
+              .scrollToTop = ctx.scrollContentToTop,
+          }
+      );
+      if (looksBody != nullptr) {
+        ctx.addLockscreenLooks(*looksBody);
       }
     }
 

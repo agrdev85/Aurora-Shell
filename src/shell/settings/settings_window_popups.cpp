@@ -5,6 +5,7 @@
 #include "config/config_service.h"
 #include "config/config_types.h"
 #include "config/config_validate.h"
+#include "config/lockscreen_looks.h"
 #include "config/preset_manager.h"
 #include "config/toml.h"
 #include "core/deferred_call.h"
@@ -635,6 +636,117 @@ void SettingsWindow::openPresetSaveDialog() {
 
   openBarWidgetEditorSheet(
       i18n::tr("settings.presets.save-dialog.title"), std::move(populate)
+  );
+}
+
+void SettingsWindow::openLockscreenLookSaveDialog() {
+  if (m_config == nullptr || m_wayland == nullptr || m_renderContext == nullptr || m_surface == nullptr
+      || m_surface->xdgSurface() == nullptr) {
+    return;
+  }
+
+  const float scale = uiScale();
+  auto draft = std::make_shared<std::string>();
+  auto populate = [this, scale, draft](Flex& body) {
+    body.addChild(
+        ui::label({
+            .text = i18n::tr("settings.lockscreen.looks.save-dialog.description"),
+            .fontSize = Style::fontSizeBody * scale,
+            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+            .maxLines = 0,
+        })
+    );
+
+    Input* nameInput = nullptr;
+    body.addChild(
+        ui::input({
+            .out = &nameInput,
+            .value = *draft,
+            .placeholder = i18n::tr("settings.lockscreen.looks.save-dialog.placeholder"),
+            .fontSize = Style::fontSizeBody * scale,
+            .controlHeight = Style::controlHeight * scale,
+            .horizontalPadding = Style::spaceSm * scale,
+            .width = 320.0F * scale,
+            .height = Style::controlHeight * scale,
+        })
+    );
+    nameInput->setOnChange([this, draft, nameInput](const std::string& value) {
+      *draft = value;
+      nameInput->setInvalid(false);
+      if (m_editorSheetModal != nullptr) {
+        m_editorSheetModal->clearStatusMessage();
+      }
+    });
+
+    const auto apply = [this, nameInput, draft] {
+      const std::string name = StringUtils::trim(*draft);
+      if (name.empty() || m_config == nullptr) {
+        nameInput->setInvalid(true);
+        return;
+      }
+      const auto result = aurora::config::saveLockscreenLookFromCurrent(*m_config, name);
+      if (!result.ok) {
+        if (m_editorSheetModal != nullptr) {
+          m_editorSheetModal->setStatusMessage(
+              result.message.empty() ? i18n::tr("settings.lockscreen.looks.save-dialog.invalid") : result.message,
+              true
+          );
+        }
+        return;
+      }
+      if (m_editorSheetModal != nullptr) {
+        m_editorSheetModal->close();
+      }
+      if (!result.message.empty()) {
+        notify::error("Aurora", i18n::tr("settings.lockscreen.looks.error"), result.message);
+      } else {
+        notify::info("Aurora", i18n::tr("settings.lockscreen.looks.save-dialog.done"), result.id);
+      }
+      requestSceneRebuild();
+    };
+    nameInput->setOnSubmit([apply](const std::string&) { apply(); });
+
+    auto actions = ui::row({
+        .align = FlexAlign::Center,
+        .justify = FlexJustify::End,
+        .gap = Style::spaceSm * scale,
+    });
+    actions->addChild(
+        ui::button({
+            .text = i18n::tr("common.actions.cancel"),
+            .fontSize = Style::fontSizeBody * scale,
+            .variant = ButtonVariant::Ghost,
+            .minHeight = Style::controlHeight * scale,
+            .paddingV = Style::spaceXs * scale,
+            .paddingH = Style::spaceMd * scale,
+            .styleRadius = Style::radiusMd,
+            .styleRadiusScale = scale,
+            .onClick =
+                [this] {
+                  if (m_editorSheetModal != nullptr) {
+                    m_editorSheetModal->close();
+                  }
+                },
+        })
+    );
+    actions->addChild(
+        ui::button({
+            .text = i18n::tr("settings.lockscreen.looks.save-dialog.action"),
+            .fontSize = Style::fontSizeBody * scale,
+            .variant = ButtonVariant::Primary,
+            .minHeight = Style::controlHeight * scale,
+            .paddingV = Style::spaceXs * scale,
+            .paddingH = Style::spaceMd * scale,
+            .styleRadius = Style::radiusMd,
+            .styleRadiusScale = scale,
+            .onClick = apply,
+        })
+    );
+    body.addChild(std::move(actions));
+  };
+
+  openBarWidgetEditorSheet(
+      i18n::tr("settings.lockscreen.looks.save-dialog.title"), std::move(populate)
   );
 }
 

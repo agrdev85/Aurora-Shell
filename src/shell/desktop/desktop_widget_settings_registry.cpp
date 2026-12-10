@@ -491,6 +491,17 @@ namespace desktop_settings {
       add(doubleSpec("input_opacity", 1.0, 0.0, 1.0, 0.01));
       add(intSpec("input_radius", 6.0, 0.0, 32.0, 1.0));
       add(boolSpec("center_password_text", false));
+      add(boolSpec("show_avatar", false));
+      auto round = boolSpec("session_buttons_round", false);
+      round.visibleWhen = regularOnly;
+      add(std::move(round));
+      auto pos = segmentedSpec(
+          "session_buttons_position", "panel",
+          {{"panel", "desktop-widgets.editor.settings.position-panel"},
+           {"bottom", "desktop-widgets.editor.settings.position-bottom"}}
+      );
+      pos.visibleWhen = regularOnly;
+      add(std::move(pos));
     }
 
     return specs;

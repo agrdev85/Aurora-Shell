@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/aurora-shell.svg" alt="Aurora Logo" style="width: 192px" />
+  <img src="assets/aurora-shell.png" alt="Aurora Logo" width="192" />
 </p>
 
 <h1 align="center">Aurora Shell</h1>
@@ -9,16 +9,18 @@
 </p>
 
 <p align="center">
-  <a href="https://docs.aurora.dev/aurora/getting-started/installation/">
-    <img src="https://img.shields.io/badge/Instalar_Aurora-FFF59B?style=for-the-badge&labelColor=FFF59B" alt="Install Aurora" />
-  </a>
+  <a href="https://agrdev85.github.io/Aurora-Shell/"><strong>Página web</strong></a> ·
+  <a href="https://agrdev85.github.io/Aurora-Shell/#donar"><strong>Donar</strong></a> ·
+  <a href="https://github.com/agrdev85/Aurora-Shell/releases"><strong>Releases</strong></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/AGRStudio/aurora-shell/commits"><img src="https://img.shields.io/github/last-commit/AGRStudio/aurora-shell?style=for-the-badge&labelColor=FFF59B&color=FFF59B&logo=git&logoColor=070722&label=commit" alt="Last commit" /></a>
-  <a href="https://github.com/AGRStudio/aurora-shell/stargazers"><img src="https://img.shields.io/github/stars/AGRStudio/aurora-shell?style=for-the-badge&labelColor=FFF59B&color=FFF59B&logo=github&logoColor=070722" alt="GitHub stars" /></a>
-  <a href="https://docs.aurora.dev"><img src="https://img.shields.io/badge/docs-FFF59B?style=for-the-badge&logo=gitbook&logoColor=070722&labelColor=FFF59B" alt="Documentation" /></a>
-  <a href="https://discord.aurora.dev"><img src="https://img.shields.io/badge/discord-FFF59B?style=for-the-badge&labelColor=FFF59B&logo=discord&logoColor=070722" alt="Discord" /></a>
+  <a href="#qué-es-aurora">Qué es</a> ·
+  <a href="#por-qué-usarla">Características</a> ·
+  <a href="#incluye">Incluye</a> ·
+  <a href="#compilar-desde-código">Instalación</a> ·
+  <a href="#donaciones">Donar</a> ·
+  <a href="#donantes">Créditos</a>
 </p>
 
 ## Qué es Aurora
@@ -55,23 +57,30 @@ Dependencias, paquetes por distro, modos de build e instalación: [BUILDING.md](
 ## Configuración
 
 - Punto de partida: [example.toml](example.toml).
-- Referencia: [documentación](https://docs.aurora.dev/aurora/).
 - Plantilla de integración Niri + Aurora (sin consola): [`assets/niri/aurora.kdl`](assets/niri/aurora.kdl).
+
 
 ## Contribuir
 
-Guía de desarrollo y estilo: [CONTRIBUTING.md](CONTRIBUTING.md). Arquitectura: [ARCHITECTURE.md](ARCHITECTURE.md). Bugs, fixes, docs, temas y ejemplos de config son bienvenidos; charla y soporte en [Discord](https://discord.aurora.dev).
+Guía de desarrollo y estilo: [CONTRIBUTING.md](CONTRIBUTING.md). Arquitectura: [ARCHITECTURE.md](ARCHITECTURE.md). Bugs, fixes, docs, temas y ejemplos de config son bienvenidos.
 
 ## Créditos
 
 Aurora nace como fork de **[Noctalia](https://github.com/noctalia-dev/noctalia)** (equipo `noctalia-dev`). Su trabajo —la base nativa en C++/Wayland, la arquitectura y la dirección original— hizo posible este proyecto. Gracias también a quienes prueban, reportan y aportan a Aurora.
 
-## Donaciones (opcionales)
+## Donaciones
 
-<p>
-  <a href="https://www.buymeacoffee.com/aurora"><img src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFF59B?style=for-the-badge&logo=buymeacoffee&logoColor=070722&labelColor=FFF59B" alt="Buy Me a Coffee"></a>
-  <a href="https://ko-fi.com/auroradev"><img src="https://img.shields.io/badge/Ko--fi-FFF59B?style=for-the-badge&logo=kofi&logoColor=070722&labelColor=FFF59B" alt="Ko-fi"></a>
-</p>
+Aurora es MIT y no tiene edición Pro. Las donaciones son voluntarias y ayudan a sostener desarrollo, pruebas y mantenimiento.
+
+- Página de donación: [agrdev85.github.io/Aurora-Shell/#donar](https://agrdev85.github.io/Aurora-Shell/#donar)
+- USDT BEP20: `0x40b0c9F670d07f7439AE291E9De9b0Bd8CeD4e6e`
+
+## Donantes
+
+<!-- supporters:start -->
+- Aún no hay donantes verificados.
+<!-- supporters:end -->
+
 
 ## Licencia
 

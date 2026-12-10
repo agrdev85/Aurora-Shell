@@ -73,7 +73,8 @@ namespace {
 
   std::filesystem::path avatarStartDirectory(const AccountsService* accounts, const ConfigService* config) {
     const std::string currentPath =
-        config != nullptr ? shell::resolvedAvatarPath(accounts, config->config()) : std::string{};
+        config != nullptr ? shell::resolvedAvatarPath(accounts, config->config(), config->getPaletteWallpaperPath())
+                          : std::string{};
     const std::filesystem::path current(currentPath);
     std::error_code ec;
     if (!current.empty() && std::filesystem::exists(current, ec) && current.has_parent_path()) {
@@ -1645,7 +1646,8 @@ void HomeTab::sync(Renderer& renderer) {
   syncWallpaperBackground(renderer);
 
   if (m_userAvatar != nullptr && m_config != nullptr) {
-    const std::string displayPath = shell::avatarDisplayPath(m_accounts, m_config->config());
+    const std::string displayPath =
+        shell::avatarDisplayPath(m_accounts, m_config->config(), m_config->getPaletteWallpaperPath());
     if (displayPath.empty()) {
       m_userAvatar->clear(renderer);
     } else {

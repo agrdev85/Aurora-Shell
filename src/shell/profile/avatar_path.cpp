@@ -133,7 +133,11 @@ namespace {
 
 namespace shell {
 
-  std::string resolvedAvatarPath(const AccountsService* accounts, const Config& config) {
+  std::string resolvedAvatarPath(const AccountsService* accounts, const Config& config, std::string_view wallpaperPath) {
+    if (config.shell.useWallpaperAsAvatar && !wallpaperPath.empty()
+        && !wallpaperPath.starts_with("color:")) {
+      return std::string(wallpaperPath);
+    }
     if (!config.shell.avatarPath.empty()) {
       return config.shell.avatarPath;
     }
@@ -146,8 +150,8 @@ namespace shell {
     return {};
   }
 
-  std::string avatarDisplayPath(const AccountsService* accounts, const Config& config) {
-    return resolvedAvatarPath(accounts, config);
+  std::string avatarDisplayPath(const AccountsService* accounts, const Config& config, std::string_view wallpaperPath) {
+    return resolvedAvatarPath(accounts, config, wallpaperPath);
   }
 
   AvatarApplyResult applyAvatarPath(AccountsService* accounts, ConfigService* config, std::string_view path) {

@@ -1499,6 +1499,50 @@
       "subtitle": "Tu escritorio, tu estilo, sin límites",
       "welcome": "¡Bienvenido a Aurora!"
     },
+    "lockscreen": {
+      "looks": {
+        "title": "Estilos",
+        "description": "Aplica un diseño completo de pantalla de bloqueo o guarda y comparte el tuyo.",
+        "empty": "No hay estilos de pantalla de bloqueo disponibles.",
+        "search-placeholder": "Buscar estilos…",
+        "no-results": "Ningún estilo coincide con la búsqueda.",
+        "badge-built-in": "Integrado",
+        "badge-user": "Usuario",
+        "badge-active": "Activo",
+        "custom-description": "Estilo personalizado guardado desde la pantalla de bloqueo actual.",
+        "descriptions": {
+          "aurora": "Avatar abajo, reloj centrado y botones de sesión redondos y compactos.",
+          "aurora-legacy": "Reloj y fecha arriba; login regular abajo con media y clima.",
+          "cinematic": "Reloj grande abajo-izquierda; login a la derecha.",
+          "glass": "Reloj y media a la izquierda; tarjeta regular translúcida a la derecha.",
+          "gnome": "Hora y fecha centradas arriba; login compacto centrado abajo.",
+          "light": "Reloj oscuro arriba-izquierda; tarjeta oscura a la derecha.",
+          "minimal": "Reloj enorme centrado; login mínimo abajo.",
+          "split": "Reloj y media a la izquierda; login a la derecha.",
+          "terminal": "Reloj monoespaciado y prompt; login compacto abajo-izquierda.",
+          "ubuntu": "Avatar arriba, reloj centrado y botones de sesión redondos abajo estilo GNOME."
+        },
+        "apply": "Aplicar",
+        "applied": "Estilo de pantalla de bloqueo aplicado",
+        "export": "Exportar",
+        "exported": "Estilo de pantalla de bloqueo exportado",
+        "import": "Importar",
+        "imported": "Estilo de pantalla de bloqueo importado",
+        "delete": "Eliminar",
+        "confirm-delete": "Confirmar eliminación",
+        "deleted": "Estilo de pantalla de bloqueo eliminado",
+        "error": "Error de estilo de pantalla de bloqueo",
+        "save-current": "Guardar actual",
+        "save-dialog": {
+          "title": "Guardar estilo de pantalla de bloqueo",
+          "description": "Guarda el fondo, los ajustes visuales y la disposición de widgets actuales como un estilo reutilizable.",
+          "placeholder": "Nombre del estilo",
+          "action": "Guardar",
+          "invalid": "No se pudo guardar el estilo con ese nombre.",
+          "done": "Estilo de pantalla de bloqueo guardado"
+        }
+      }
+    },
     "idle": {
       "behavior": {
         "add": "Añadir comportamiento",
@@ -1574,6 +1618,7 @@
         "lifecycle": "Ciclo de vida",
         "location": "Ubicación",
         "lock-screen": "Pantalla de Bloqueo",
+        "looks": "Estilos",
         "media": "Multimedia",
         "monitor": "Monitor del Sistema",
         "monitor-polling": "Intervalos de consulta",
@@ -2716,6 +2761,9 @@
           "description": "Mover el foco o la selección una fila hacia arriba",
           "label": "Navegar arriba"
         },
+        "duplicate": {
+          "tooltip": "Esta combinación ya está asignada a {action}"
+        },
         "validate": {
           "description": "Confirmar selecciones, enviar entradas o activar el elemento enfocado",
           "label": "Confirmar"
@@ -3509,6 +3557,10 @@
         }
       },
       "shell": {
+        "use-wallpaper-as-avatar": {
+          "description": "Sincroniza el avatar con la imagen de fondo actual.",
+          "label": "Usar fondo de pantalla como avatar"
+        },
         "avatar-path": {
           "description": "Ruta a una imagen de avatar personalizada; las imágenes grandes se recortan y redimensionan automáticamente",
           "label": "Ruta del avatar",
@@ -5417,11 +5469,11 @@
     "scheme": {
       "dysfunctional": "Flujo",
       "faithful": "Armonía",
-      "m3-content": "M3 · Esencia",
-      "m3-fruit-salad": "M3 · Jardín",
-      "m3-monochrome": "M3 · Serenidad",
-      "m3-rainbow": "M3 · Arco de luz",
-      "m3-tonal-spot": "M3 · Punto de luz",
+      "m3-content": "Esencia",
+      "m3-fruit-salad": "Jardín",
+      "m3-monochrome": "Serenidad",
+      "m3-rainbow": "Arco de luz",
+      "m3-tonal-spot": "Punto de luz",
       "muted": "Penumbra",
       "soft": "Susurro",
       "vibrant": "Resplandor"

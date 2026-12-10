@@ -1,0 +1,107 @@
+[look]
+id = "terminal"
+name = "Terminal"
+description = "Reloj monoespaciado y prompt; login compacto abajo-izquierda."
+
+[lockscreen]
+wallpaper = "background.png"
+blurred_desktop = false
+blur_intensity = 0.0
+tint_intensity = 0.18
+tint_color = "#001000"
+
+[lockscreen_widgets]
+enabled = true
+schema_version = 2
+widget_order = ["clock-main", "date-main", "prompt", "login"]
+
+[lockscreen_widgets.grid]
+visible = false
+cell_size = 16
+major_interval = 4
+[lockscreen_widgets.widget."clock-main"]
+type = "clock"
+cx = 320.0
+cy = 220.0
+box_width = 520.0
+box_height = 150.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."clock-main".settings]
+clock_style = "digital"
+format = "{:%H:%M}"
+center_text = true
+color = "#7CFF7A"
+shadow = false
+background = false
+font_family = "monospace"
+[lockscreen_widgets.widget."date-main"]
+type = "clock"
+cx = 320.0
+cy = 325.0
+box_width = 520.0
+box_height = 70.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."date-main".settings]
+clock_style = "digital"
+format = "{:%Y-%m-%d %A}"
+center_text = true
+color = "#55C455"
+shadow = false
+background = false
+font_family = "monospace"
+[lockscreen_widgets.widget."prompt"]
+type = "label"
+cx = 320.0
+cy = 400.0
+box_width = 520.0
+box_height = 60.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."prompt".settings]
+title = "aurora@lock:~$ _"
+description = ""
+color = "#7CFF7A"
+opacity = 1.0
+shadow = false
+background = false
+font_family = "monospace"
+[lockscreen_widgets.widget."login"]
+type = "login_box"
+output = "eDP-1"
+cx = 260.0
+cy = 660.0
+box_width = 380.0
+box_height = 140.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."login".settings]
+layout = "compact"
+background_color = "#020604"
+background_opacity = 0.9
+background_radius = 2
+input_opacity = 0.85
+input_radius = 2
+show_session_buttons = false
+show_media = false
+show_media_controls = false
+show_weather = false
+show_login_button = true
+show_password_reveal = true
+show_unlock_hint = false
+show_caps_lock = true
+show_keyboard_layout = true
+center_password_text = false

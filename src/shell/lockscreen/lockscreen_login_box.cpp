@@ -287,6 +287,10 @@ namespace lockscreen_login_box {
     style.showMediaControls = readBool(settings, kShowMediaControlsKey, style.showMediaControls);
     style.showWeather = readBool(settings, kShowWeatherKey, style.showWeather);
     style.showUnlockHint = readBool(settings, kShowUnlockHintKey, style.showUnlockHint);
+    style.showAvatar = readBool(settings, kShowAvatarKey, style.showAvatar);
+    style.sessionButtonsRound = readBool(settings, kSessionButtonsRoundKey, style.sessionButtonsRound);
+    const std::string pos = readString(settings, kSessionButtonsPositionKey, kSessionButtonsPositionPanel);
+    style.sessionButtonsOnBottom = (pos == kSessionButtonsPositionBottom);
     return style;
   }
 
@@ -307,6 +311,9 @@ namespace lockscreen_login_box {
       settings.insert_or_assign(std::string(kInputOpacityKey), 1.0);
       settings.insert_or_assign(std::string(kInputRadiusKey), 6.0);
       settings.insert_or_assign(std::string(kCenterPasswordTextKey), false);
+      settings.insert_or_assign(std::string(kShowAvatarKey), false);
+      settings.insert_or_assign(std::string(kSessionButtonsRoundKey), false);
+      settings.insert_or_assign(std::string(kSessionButtonsPositionKey), std::string(kSessionButtonsPositionPanel));
     }
     if (scope == desktop_settings::DesktopWidgetSettingsScope::Background) {
       settings.insert_or_assign("background_color", std::string("surface_container"));
@@ -353,6 +360,20 @@ namespace lockscreen_login_box {
     }
     if (!settings.contains(std::string(kCenterPasswordTextKey))) {
       settings.insert_or_assign(std::string(kCenterPasswordTextKey), false);
+    }
+    if (!settings.contains(std::string(kShowAvatarKey))) {
+      settings.insert_or_assign(std::string(kShowAvatarKey), false);
+    }
+    if (!settings.contains(std::string(kSessionButtonsRoundKey))) {
+      settings.insert_or_assign(std::string(kSessionButtonsRoundKey), false);
+    }
+    if (!settings.contains(std::string(kSessionButtonsPositionKey))) {
+      settings.insert_or_assign(std::string(kSessionButtonsPositionKey), std::string(kSessionButtonsPositionPanel));
+    } else {
+      const std::string pos = readString(settings, kSessionButtonsPositionKey, kSessionButtonsPositionPanel);
+      if (pos != kSessionButtonsPositionPanel && pos != kSessionButtonsPositionBottom) {
+        settings.insert_or_assign(std::string(kSessionButtonsPositionKey), std::string(kSessionButtonsPositionPanel));
+      }
     }
     clampOpacitySetting(settings, "background_opacity");
     clampRadiusSetting(settings, "background_radius");

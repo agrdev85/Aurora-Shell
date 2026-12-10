@@ -144,6 +144,13 @@ public:
   // Persist desktop widget layout/editor state to settings.toml and trigger the reload pipeline.
   bool setDesktopWidgetsState(const DesktopWidgetsConfig& desktopWidgets);
   bool setLockscreenWidgetsState(const LockscreenWidgetsConfig& lockscreenWidgets);
+  // Applies a lock screen look bundle by replacing the visual [lockscreen] keys and the
+  // [lockscreen_widgets] snapshot in settings.toml. Security and non-visual settings are preserved.
+  bool applyLockscreenLook(
+      const std::filesystem::path& lookFile, std::string_view lookId, std::string* error = nullptr
+  );
+  // Removes the active look label without changing the current appearance.
+  bool resetLockscreenLook(std::string* error = nullptr);
   // Persist app-owned UI/runtime state to state.toml. This does not affect Config reloads.
   bool setStateBool(std::string_view owner, std::string_view key, bool value);
   bool setStateString(std::string_view owner, std::string_view key, std::string_view value);

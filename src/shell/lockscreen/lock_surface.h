@@ -145,6 +145,7 @@ private:
   void updateCopy();
   void syncRegularExtras(Renderer& renderer);
   void rebuildSessionButtons();
+  void rebuildSessionButtonsInto(Flex* row, std::vector<Button*>& buttons, bool round);
   void ensureLayoutChipInPasswordRow();
   std::vector<SessionPanelActionConfig> resolveSessionActions() const;
   lockscreen_login_box::LoginBoxStyle resolveLoginStyle() const;
@@ -195,6 +196,10 @@ private:
   Button* m_layoutChip = nullptr;
   Flex* m_sessionRow = nullptr;
   std::vector<Button*> m_sessionButtons;
+  std::vector<Button*> m_bottomSessionButtons;
+  Flex* m_bottomSessionRow = nullptr;
+  Image* m_avatarImage = nullptr;
+  Box* m_avatarFallback = nullptr;
   SharedTextureCache* m_textureCache = nullptr;
   SharedTextureCache::Lease m_wallpaperLease;
   SharedTextureCache::Lease m_pendingWallpaperLease;
@@ -258,4 +263,7 @@ private:
   std::string m_lastMediaArtist;
   std::string m_lastWeatherFingerprint;
   std::vector<std::string> m_lastSessionActionKeys;
+  std::vector<std::string> m_lastBottomSessionActionKeys;
+  std::string m_lastAvatarPath;
+  bool m_lastAvatarCircular = true;
 };

@@ -69,6 +69,14 @@ External tools Aurora Shell integrates with at runtime when present:
 - The **Niri**, **Hyprland**, **Sway**, **Labwc**, and **MangoWC** teams for their excellent Wayland compositors
 - All the contributors and users who have helped make Aurora Shell better
 
+## Supporters
+
+Verified donations (10+ USDT). Full donor wall: https://agrdev85.github.io/Aurora-Shell/#donantes
+
+<!-- supporters:start -->
+- Aún no hay patrocinadores verificados (10+ USDT).
+<!-- supporters:end -->
+
 ## License
 
 Aurora Shell is licensed under the MIT License. The original copyright notice from Noctalia is preserved in [LICENSE](LICENSE). See that file for details.

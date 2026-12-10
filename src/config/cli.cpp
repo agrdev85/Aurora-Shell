@@ -6,6 +6,7 @@
 #include "config/config_merge.h"
 #include "config/config_service.h"
 #include "config/config_validate.h"
+#include "config/lockscreen_looks.h"
 #include "config/preset_manager.h"
 #include "config/toml.h" // IWYU pragma: keep
 #include "core/log.h"
@@ -585,6 +586,188 @@ namespace aurora::config {
       for (const auto& p : aurora::config::PresetManager::listBundles(FileUtils::configDir())) {
         std::println("library  {}  {}", p.name, p.metadata.name);
       }
+      return 0;
+    }
+    if (std::strcmp(argv[2], "list-lockscreen-looks") == 0) {
+      auto parsed = cli::parseOrReport(
+          cli::kConfigListLockscreenLooksCmd, "aurora-shell config list-lockscreen-looks",
+          std::span<char* const>{argv + 3, static_cast<std::size_t>(argc - 3)}
+      );
+      if (!parsed) {
+        return 1;
+      }
+      if (parsed->helpRequested) {
+        return 0;
+      }
+      for (const auto& look : aurora::config::listLockscreenLooks()) {
+        std::println("{:<8} {:<16} {}", look.user ? "user" : "bundled", look.id, look.name);
+      }
+      return 0;
+    }
+    if (std::strcmp(argv[2], "apply-lockscreen-look") == 0) {
+      auto parsed = cli::parseOrReport(
+          cli::kConfigApplyLockscreenLookCmd, "aurora-shell config apply-lockscreen-look",
+          std::span<char* const>{argv + 3, static_cast<std::size_t>(argc - 3)}
+      );
+      if (!parsed) {
+        return 1;
+      }
+      if (parsed->helpRequested) {
+        return 0;
+      }
+      if (parsed->positionals.empty()) {
+        std::println(stderr, "error: look id is required");
+        return 1;
+      }
+      ConfigService configService;
+      std::string error;
+      if (!aurora::config::applyLockscreenLook(configService, parsed->positionals.front(), &error)) {
+        std::println(stderr, "error: {}", error);
+        return 1;
+      }
+      std::println("Applied lock screen look '{}'", parsed->positionals.front());
+      return 0;
+    }
+    if (std::strcmp(argv[2], "current-lockscreen-look") == 0) {
+      auto parsed = cli::parseOrReport(
+          cli::kConfigCurrentLockscreenLookCmd, "aurora-shell config current-lockscreen-look",
+          std::span<char* const>{argv + 3, static_cast<std::size_t>(argc - 3)}
+      );
+      if (!parsed) {
+        return 1;
+      }
+      if (parsed->helpRequested) {
+        return 0;
+      }
+      ConfigService configService;
+      const std::string current = aurora::config::currentLockscreenLook(configService);
+      if (current.empty()) {
+        std::println("none");
+      } else {
+        std::println("{}", current);
+      }
+      return 0;
+    }
+    if (std::strcmp(argv[2], "reset-lockscreen-look") == 0) {
+      auto parsed = cli::parseOrReport(
+          cli::kConfigResetLockscreenLookCmd, "aurora-shell config reset-lockscreen-look",
+          std::span<char* const>{argv + 3, static_cast<std::size_t>(argc - 3)}
+      );
+      if (!parsed) {
+        return 1;
+      }
+      if (parsed->helpRequested) {
+        return 0;
+      }
+      ConfigService configService;
+      std::string error;
+      if (!aurora::config::resetLockscreenLook(configService, &error)) {
+        std::println(stderr, "error: {}", error);
+        return 1;
+      }
+      std::println("Cleared lock screen look");
+      return 0;
+    }
+    if (std::strcmp(argv[2], "save-lockscreen-look") == 0) {
+      auto parsed = cli::parseOrReport(
+          cli::kConfigSaveLockscreenLookCmd, "aurora-shell config save-lockscreen-look",
+          std::span<char* const>{argv + 3, static_cast<std::size_t>(argc - 3)}
+      );
+      if (!parsed) {
+        return 1;
+      }
+      if (parsed->helpRequested) {
+        return 0;
+      }
+      if (parsed->positionals.empty()) {
+        std::println(stderr, "error: look name is required");
+        return 1;
+      }
+      ConfigService configService;
+      const auto result = aurora::config::saveLockscreenLookFromCurrent(configService, parsed->positionals.front());
+      if (!result.ok) {
+        std::println(stderr, "error: {}", result.message);
+        return 1;
+      }
+      if (!result.message.empty()) {
+        std::println(stderr, "warning: {}", result.message);
+      }
+      std::println("Saved lock screen look '{}'", result.id);
+      return 0;
+    }
+    if (std::strcmp(argv[2], "export-lockscreen-look") == 0) {
+      auto parsed = cli::parseOrReport(
+          cli::kConfigExportLockscreenLookCmd, "aurora-shell config export-lockscreen-look",
+          std::span<char* const>{argv + 3, static_cast<std::size_t>(argc - 3)}
+      );
+      if (!parsed) {
+        return 1;
+      }
+      if (parsed->helpRequested) {
+        return 0;
+      }
+      if (parsed->positionals.size() < 2) {
+        std::println(stderr, "error: look id and output path are required");
+        return 1;
+      }
+      const auto result = aurora::config::exportLockscreenLook(
+          parsed->positionals[0], std::filesystem::path(parsed->positionals[1])
+      );
+      if (!result.ok) {
+        std::println(stderr, "error: {}", result.message);
+        return 1;
+      }
+      std::println("Exported lock screen look '{}' to {}", result.id, result.path.string());
+      return 0;
+    }
+    if (std::strcmp(argv[2], "import-lockscreen-look") == 0) {
+      auto parsed = cli::parseOrReport(
+          cli::kConfigImportLockscreenLookCmd, "aurora-shell config import-lockscreen-look",
+          std::span<char* const>{argv + 3, static_cast<std::size_t>(argc - 3)}
+      );
+      if (!parsed) {
+        return 1;
+      }
+      if (parsed->helpRequested) {
+        return 0;
+      }
+      if (parsed->positionals.empty()) {
+        std::println(stderr, "error: look archive is required");
+        return 1;
+      }
+      const auto result = aurora::config::importLockscreenLook(std::filesystem::path(parsed->positionals.front()));
+      if (!result.ok) {
+        std::println(stderr, "error: {}", result.message);
+        return 1;
+      }
+      std::println("Imported lock screen look '{}'", result.id);
+      return 0;
+    }
+    if (std::strcmp(argv[2], "delete-lockscreen-look") == 0) {
+      auto parsed = cli::parseOrReport(
+          cli::kConfigDeleteLockscreenLookCmd, "aurora-shell config delete-lockscreen-look",
+          std::span<char* const>{argv + 3, static_cast<std::size_t>(argc - 3)}
+      );
+      if (!parsed) {
+        return 1;
+      }
+      if (parsed->helpRequested) {
+        return 0;
+      }
+      if (parsed->positionals.empty()) {
+        std::println(stderr, "error: look id is required");
+        return 1;
+      }
+      ConfigService configService;
+      const auto result = aurora::config::deleteLockscreenLook(configService, parsed->positionals.front());
+      if (!result.ok) {
+        std::println(stderr, "error: {}", result.message);
+        return 1;
+      }
+      if (!result.message.empty()) {
+        std::println(stderr, "warning: {}", result.message);
+      }
+      std::println("Deleted lock screen look '{}'", result.id);
       return 0;
     }
     if (std::strcmp(argv[2], "save-preset") == 0) {

@@ -37,6 +37,7 @@ namespace aurora::config::schema {
         field(&LockscreenConfig::tintIntensity, "tint_intensity", kUnitRange),
         colorField(&LockscreenConfig::tintColor, "tint_color"),
         pathStringField(&LockscreenConfig::wallpaper, "wallpaper"),
+        field(&LockscreenConfig::look, "look"),
         field(&LockscreenConfig::monitors, "monitors"),
     };
     return s;

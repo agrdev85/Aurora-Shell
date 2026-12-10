@@ -229,6 +229,7 @@ private:
   void openMonitorOverrideCreateDialog(std::optional<std::string> barName);
   void openEffectPresetNameDialog(bool renaming);
   void openPresetSaveDialog();
+  void openLockscreenLookSaveDialog();
   void openEffectPresetDeleteDialog();
   void resetEffectPresets();
   void openSessionActionEntryEditor(std::size_t index);
@@ -412,6 +413,7 @@ private:
   std::string m_renamingDockMonitorOverride;
   std::string m_pendingDeleteDockMonitorOverride;
   std::string m_pendingDeletePluginId;
+  std::string m_pendingDeleteLookId;
   std::string m_selectedBarName;
   std::string m_selectedMonitorOverride;
   std::string m_selectedSection;

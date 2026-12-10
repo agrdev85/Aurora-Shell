@@ -2262,7 +2262,8 @@ void LauncherPanel::syncLauncherAvatar(Renderer& renderer) {
     m_launcherAvatar->setStyleRadius(Style::radiusLg, contentScale());
   }
 
-  const std::string displayPath = shell::avatarDisplayPath(m_accounts, m_config->config());
+  const std::string displayPath =
+      shell::avatarDisplayPath(m_accounts, m_config->config(), m_config->getPaletteWallpaperPath());
   if (displayPath.empty()) {
     m_launcherAvatarPath.clear();
     m_launcherAvatar->clear(renderer);

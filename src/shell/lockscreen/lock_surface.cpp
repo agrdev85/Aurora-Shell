@@ -21,6 +21,8 @@
 #include "system/weather_service.h"
 #include "time/time_format.h"
 #include "ui/builders.h"
+#include "ui/controls/image.h"
+#include "util/file_utils.h"
 #include "ui/controls/button.h"
 #include "ui/controls/image.h"
 #include "ui/controls/label.h"
@@ -198,6 +200,39 @@ LockSurface::LockSurface(WaylandConnection& connection, ConfigService* config) :
               .paddingV = Style::spaceLg,
               .paddingH = Style::spaceLg,
               .configure = [](Flex& flex) { flex.setZIndex(2); },
+          }
+      )
+  );
+
+  {
+    auto avatar = std::make_unique<Image>();
+    avatar->setFit(ImageFit::Cover);
+    avatar->setVisible(false);
+    avatar->setParticipatesInLayout(false);
+    avatar->setZIndex(7);
+    m_avatarImage = static_cast<Image*>(m_root.addChild(std::move(avatar)));
+  }
+  {
+    auto fallback = std::make_unique<Box>();
+    fallback->setVisible(false);
+    fallback->setParticipatesInLayout(false);
+    fallback->setZIndex(6);
+    fallback->setStyle(RoundedRectStyle{.fill = colorForRole(ColorRole::SurfaceContainerHigh), .radius = 999.0F});
+    m_avatarFallback = static_cast<Box*>(m_root.addChild(std::move(fallback)));
+  }
+  m_root.addChild(
+      ui::flex(
+          FlexDirection::Horizontal,
+          {
+              .out = &m_bottomSessionRow,
+              .align = FlexAlign::Center,
+              .justify = FlexJustify::Center,
+              .gap = Style::spaceMd,
+              .widthPolicy = FlexSizePolicy::Content,
+              .heightPolicy = FlexSizePolicy::Content,
+              .visible = false,
+              .participatesInLayout = false,
+              .configure = [](Flex& flex) { flex.setZIndex(7); },
           }
       )
   );
@@ -1337,6 +1372,15 @@ void LockSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
     if (m_sessionRow != nullptr) {
       m_sessionRow->setVisible(false);
     }
+    if (m_bottomSessionRow != nullptr) {
+      m_bottomSessionRow->setVisible(false);
+    }
+    if (m_avatarImage != nullptr) {
+      m_avatarImage->setVisible(false);
+    }
+    if (m_avatarFallback != nullptr) {
+      m_avatarFallback->setVisible(false);
+    }
     if (m_layoutChip != nullptr) {
       m_layoutChip->setVisible(false);
     }
@@ -1368,14 +1412,22 @@ void LockSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
   }
   m_loginButton->setVisible(loginVisible && loginStyle.showLoginButton);
 
+  if (!loginVisible) {
+    if (m_avatarImage != nullptr) m_avatarImage->setVisible(false);
+    if (m_bottomSessionRow != nullptr) m_bottomSessionRow->setVisible(false);
+  }
+
   const bool regular = loginVisible && loginStyle.layout == lockscreen_login_box::LayoutMode::Regular;
   ensureLayoutChipInPasswordRow();
   if (regular && loginStyle.showSessionButtons) {
     rebuildSessionButtons();
   }
-  const bool showSession = regular && loginStyle.showSessionButtons && !m_sessionButtons.empty();
+  const bool sessionBottom = loginStyle.sessionButtonsOnBottom;
+  const bool hasSessionActions = !m_sessionButtons.empty() || !m_bottomSessionButtons.empty();
+  const bool showSessionInPanel = regular && loginStyle.showSessionButtons && hasSessionActions && !sessionBottom;
+  const bool showSessionBottom = regular && loginStyle.showSessionButtons && hasSessionActions && sessionBottom;
   const bool showInfoConfigured = regular && lockscreen_login_box::styleShowsInfoExtras(loginStyle);
-  float panelHeight = lockscreen_login_box::defaultPanelHeight(loginStyle.layout, showSession, showInfoConfigured);
+  float panelHeight = lockscreen_login_box::defaultPanelHeight(loginStyle.layout, showSessionInPanel, showInfoConfigured);
   float panelWidth = lockscreen_login_box::defaultPanelWidth(sw, loginStyle.layout);
   float panelX = std::round((sw - panelWidth) * 0.5F);
   float panelY = std::max(Style::spaceLg, sh - panelHeight - 84.0F);
@@ -1387,7 +1439,7 @@ void LockSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
       float cx = loginBox->cx;
       float cy = loginBox->cy;
       // Fit height to visible chrome so disabling media/weather/sessions does not leave empty panel space.
-      panelHeight = lockscreen_login_box::defaultPanelHeight(loginStyle.layout, showSession, showInfoConfigured);
+      panelHeight = lockscreen_login_box::defaultPanelHeight(loginStyle.layout, showSessionInPanel, showInfoConfigured);
       panelWidth = lockscreen_login_box::resolvePanelWidth(sw, loginBox->boxWidth, loginStyle.layout);
       panelX = cx - panelWidth * 0.5F;
       panelY = cy - panelHeight * 0.5F;
@@ -1396,6 +1448,91 @@ void LockSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
 
   panelX = util::clampOrdered(panelX, Style::spaceLg, sw - panelWidth - Style::spaceLg);
   panelY = util::clampOrdered(panelY, Style::spaceLg, sh - panelHeight - Style::spaceLg);
+
+  // Avatar (GNOME-like): centered below date and above login panel.
+  const float avatarSize = 88.0F;
+  const bool wantAvatar = loginVisible && loginStyle.showAvatar && m_config != nullptr;
+  std::string avatarPath;
+  if (wantAvatar) {
+    avatarPath = m_config->config().shell.avatarPath;
+    if (!avatarPath.empty()) {
+      avatarPath = FileUtils::expandEnvVars(avatarPath);
+      if (!std::filesystem::exists(avatarPath)) {
+        avatarPath.clear();
+      }
+    }
+  }
+  const bool showAvatar = wantAvatar;
+  const bool hasAvatarImage = showAvatar && !avatarPath.empty();
+  const float ax = std::round(panelX + (panelWidth - avatarSize) * 0.5F);
+  float ay = std::round(panelY - avatarSize - Style::spaceLg * 2.0F);
+  const float maxAy = std::round(panelY - avatarSize - Style::spaceLg);
+  if (ay > maxAy) ay = maxAy;
+  if (ay < Style::spaceLg) ay = Style::spaceLg;
+  if (m_avatarImage != nullptr) {
+    m_avatarImage->setVisible(hasAvatarImage);
+    m_avatarImage->setParticipatesInLayout(false);
+    if (hasAvatarImage) {
+      m_avatarImage->setPosition(ax, ay);
+      m_avatarImage->setSize(avatarSize, avatarSize);
+      m_avatarImage->setRadius(m_config->config().shell.circularAvatar ? avatarSize * 0.5F : Style::radiusLg);
+      if (avatarPath != m_lastAvatarPath) {
+        m_avatarImage->setSourceFile(renderer, avatarPath, {.targetSize = static_cast<int>(avatarSize * 2.0F), .mipmap = true, .centerSquareCrop = true});
+        m_lastAvatarPath = avatarPath;
+      }
+    } else {
+      m_lastAvatarPath.clear();
+    }
+  }
+  if (m_avatarFallback != nullptr) {
+    const bool showFallback = showAvatar && !hasAvatarImage;
+    m_avatarFallback->setVisible(showFallback);
+    if (showFallback) {
+      m_avatarFallback->setPosition(ax, ay);
+      m_avatarFallback->setSize(avatarSize, avatarSize);
+      m_avatarFallback->setStyle(RoundedRectStyle{.fill = colorForRole(ColorRole::SurfaceContainerHigh, loginStyle.panelOpacity), .border = colorForRole(ColorRole::OutlineVariant, 0.6F), .radius = avatarSize * 0.5F, .borderWidth = Style::borderWidth});
+    }
+  }
+
+  if (showAvatar) {
+    const float minPanelY = ay + avatarSize + Style::spaceLg;
+    const float maxPanelY = sh - panelHeight - Style::spaceLg;
+    if (minPanelY <= maxPanelY && panelY < minPanelY) {
+      panelY = minPanelY;
+      const float newAy = std::round(panelY - avatarSize - Style::spaceLg);
+      if (m_avatarImage != nullptr && m_avatarImage->visible()) m_avatarImage->setPosition(ax, newAy);
+      if (m_avatarFallback != nullptr && m_avatarFallback->visible()) m_avatarFallback->setPosition(ax, newAy);
+    }
+  }
+
+  if (m_bottomSessionRow != nullptr) {
+    m_bottomSessionRow->setVisible(showSessionBottom);
+    if (showSessionBottom) {
+      const float btnSize = 36.0F;
+      const float gap = Style::spaceSm;
+      const std::size_t n = m_bottomSessionButtons.size();
+      const float rowW = static_cast<float>(n) * btnSize + static_cast<float>(n > 1 ? (n - 1) : 0) * gap;
+      const float rowH = btnSize;
+      const float bx = std::round((sw - rowW) * 0.5F);
+      const float by = std::round(sh - rowH - (Style::spaceLg * 2.0F));
+      m_bottomSessionRow->setGap(gap);
+      m_bottomSessionRow->setPadding(0.0F, 0.0F);
+      m_bottomSessionRow->setAlign(FlexAlign::Center);
+      m_bottomSessionRow->setJustify(FlexJustify::Center);
+      for (Button* b : m_bottomSessionButtons) {
+        if (b == nullptr) continue;
+        b->setMinWidth(btnSize);
+        b->setMaxWidth(btnSize);
+        b->setMinHeight(btnSize);
+        b->setMaxHeight(btnSize);
+        b->setFillHeight(false);
+        b->setStyleRadius(btnSize * 0.5F);
+        b->setGlyphSize(16.0F);
+      }
+      m_bottomSessionRow->arrange(renderer, LayoutRect{bx, by, rowW, rowH});
+    }
+  }
+
 
   m_root.setSize(sw, sh);
 
@@ -1460,7 +1597,7 @@ void LockSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
       loginVisible && loginStyle.showKeyboardLayout && m_layoutChip != nullptr && m_layoutChip->visible();
 
   const lockscreen_login_box::RegularRowHeights rows = regular
-      ? lockscreen_login_box::regularRowHeights(panelHeight, showSession, showInfoExtras)
+      ? lockscreen_login_box::regularRowHeights(panelHeight, showSessionInPanel, showInfoExtras)
       : lockscreen_login_box::RegularRowHeights{};
   const float contentScale = regular ? rows.scale : 1.0F;
   m_regularContentScale = contentScale;
@@ -1607,6 +1744,7 @@ void LockSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
   m_loginContentRow->setMaxWidth(contentWidth);
   m_loginContentRow->setFlexGrow(0.0F);
 
+  const bool showSession = showSessionInPanel;
   if (m_sessionRow != nullptr) {
     m_sessionRow->setVisible(showSession);
     m_sessionRow->setMaxWidth(contentWidth);
@@ -1614,6 +1752,7 @@ void LockSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
     m_sessionRow->setMaxHeight(showSession ? rows.session : 0.0F);
     m_sessionRow->setFlexGrow(0.0F);
     if (showSession) {
+      const bool round = loginStyle.sessionButtonsRound;
       const float gaps = Style::spaceSm * static_cast<float>(std::max<std::size_t>(1, m_sessionButtons.size()) - 1);
       const float buttonMaxWidth = m_sessionButtons.empty()
           ? contentWidth
@@ -1622,13 +1761,39 @@ void LockSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
         if (button == nullptr) {
           continue;
         }
-        button->setMaxWidth(buttonMaxWidth);
-        button->setMinHeight(0.0F);
-        button->setMaxHeight(0.0F);
-        button->setFillHeight(true);
-        button->setGlyphSize(sessionGlyphSize);
-        button->setFontSize(captionSize);
-        button->setStyleRadius(loginStyle.inputRadius);
+        if (round) {
+          button->setMaxWidth(36.0F);
+          button->setMinWidth(36.0F);
+          button->setMinHeight(36.0F);
+          button->setMaxHeight(36.0F);
+          button->setFillHeight(false);
+          button->setStyleRadius(18.0F);
+          button->setGlyphSize(16.0F);
+        } else {
+          button->setMaxWidth(buttonMaxWidth);
+          button->setMinWidth(0.0F);
+          button->setMinHeight(0.0F);
+          button->setMaxHeight(0.0F);
+          button->setFillHeight(true);
+          button->setGlyphSize(sessionGlyphSize);
+          button->setFontSize(captionSize);
+          button->setStyleRadius(loginStyle.inputRadius);
+        }
+      }
+    }
+  }
+  if (m_bottomSessionRow != nullptr) {
+    m_bottomSessionRow->setVisible(showSessionBottom);
+    if (showSessionBottom) {
+      for (Button* button : m_bottomSessionButtons) {
+        if (button == nullptr) continue;
+        button->setMinWidth(36.0F);
+        button->setMaxWidth(36.0F);
+        button->setMinHeight(36.0F);
+        button->setMaxHeight(36.0F);
+        button->setFillHeight(false);
+        button->setStyleRadius(18.0F);
+        button->setGlyphSize(16.0F);
       }
     }
   }
@@ -1721,6 +1886,11 @@ void LockSurface::updateCopy() {
       button->setEnabled(!m_authenticating);
     }
   }
+  for (Button* button : m_bottomSessionButtons) {
+    if (button != nullptr) {
+      button->setEnabled(!m_authenticating);
+    }
+  }
 
   const lockscreen_login_box::LoginBoxStyle style = resolveLoginStyle();
 
@@ -1795,7 +1965,20 @@ void LockSurface::ensureLayoutChipInPasswordRow() {
 }
 
 void LockSurface::rebuildSessionButtons() {
-  if (m_sessionRow == nullptr) {
+  const lockscreen_login_box::LoginBoxStyle style = resolveLoginStyle();
+  const bool round = style.sessionButtonsRound;
+  rebuildSessionButtonsInto(m_sessionRow, m_sessionButtons, round);
+  rebuildSessionButtonsInto(m_bottomSessionRow, m_bottomSessionButtons, true);
+  if (m_sessionRow != nullptr) {
+    m_sessionRow->setVisible(false);
+  }
+  if (m_bottomSessionRow != nullptr) {
+    m_bottomSessionRow->setVisible(false);
+  }
+}
+
+void LockSurface::rebuildSessionButtonsInto(Flex* row, std::vector<Button*>& buttons, bool round) {
+  if (row == nullptr) {
     return;
   }
 
@@ -1811,18 +1994,21 @@ void LockSurface::rebuildSessionButtons() {
                                                                : std::string{}
     );
     keys.push_back(
-        action.action + "|" + (action.label.value_or("")) + "|" + (action.glyph.value_or("")) + "|" + badges.back()
+        action.action + "|" + (action.label.value_or("")) + "|" + (action.glyph.value_or("")) + "|" + badges.back() +
+        "|" + (round ? "r" : "p")
     );
   }
-  if (keys == m_lastSessionActionKeys && !m_sessionButtons.empty()) {
+  const bool sameRow = (&buttons == &m_sessionButtons);
+  auto& lastKeys = sameRow ? m_lastSessionActionKeys : m_lastBottomSessionActionKeys;
+  if (keys == lastKeys && !buttons.empty()) {
     return;
   }
-  m_lastSessionActionKeys = std::move(keys);
+  lastKeys = keys;
 
-  while (!m_sessionRow->children().empty()) {
-    m_sessionRow->removeChild(m_sessionRow->children().front().get());
+  while (!row->children().empty()) {
+    row->removeChild(row->children().front().get());
   }
-  m_sessionButtons.clear();
+  buttons.clear();
 
   if (m_sessionActions == nullptr) {
     return;
@@ -1833,22 +2019,24 @@ void LockSurface::rebuildSessionButtons() {
     const std::string_view labelKey =
         cfg.action == "lock_and_suspend" ? session_action::labelKey("suspend") : session_action::labelKey(cfg.action);
     const std::string labelText = cfg.label.has_value() && !cfg.label->empty() ? *cfg.label : i18n::tr(labelKey);
+    const std::string glyph = cfg.glyph.has_value() && !cfg.glyph->empty() ? *cfg.glyph : session_action::defaultGlyph(cfg.action);
     auto button = ui::button({
         .out = nullptr,
-        .text = labelText,
-        .glyph = cfg.glyph.has_value() && !cfg.glyph->empty() ? *cfg.glyph : session_action::defaultGlyph(cfg.action),
+        .text = round ? std::string{} : labelText,
+        .glyph = glyph,
         .fontSize = Style::fontSizeCaption,
-        .glyphSize = 16.0F,
+        .glyphSize = round ? 16.0F : 16.0F,
         .contentAlign = ButtonContentAlign::Center,
         .variant = lockscreenSessionVariant(cfg.variant),
-        .minHeight = 0.0F,
-        .maxHeight = 0.0F,
-        .paddingV = Style::spaceXs,
-        .paddingH = Style::spaceSm,
-        .gap = Style::spaceXs,
-        .styleRadius = Style::radiusMd,
+        .minWidth = round ? 36.0F : 0.0F,
+        .minHeight = round ? 36.0F : 0.0F,
+        .maxHeight = round ? 36.0F : 0.0F,
+        .paddingV = round ? 0.0F : Style::spaceXs,
+        .paddingH = round ? 0.0F : Style::spaceSm,
+        .gap = round ? 0.0F : Style::spaceXs,
+        .styleRadius = round ? 18.0F : Style::radiusMd,
         .styleRadiusScale = 1.0F,
-        .flexGrow = 1.0F,
+        .flexGrow = round ? 0.0F : 1.0F,
         .onClick =
             [this, cfg] {
               if (m_sessionActions != nullptr) {
@@ -1856,14 +2044,12 @@ void LockSurface::rebuildSessionButtons() {
               }
             },
         .configure =
-            [hint = badges[i]](Button& control) {
+            [hint = badges[i], round](Button& control) {
               control.setDirection(FlexDirection::Horizontal);
               control.setAlign(FlexAlign::Center);
               control.setJustify(FlexJustify::Center);
-              control.setFillHeight(true);
-              // An inline trailing hint, not the corner badge: these buttons are too
-              // compact for an overlay, which would cover the centered label.
-              if (!hint.empty()) {
+              control.setFillHeight(!round);
+              if (!round && !hint.empty()) {
                 auto hintLabel = std::make_unique<Label>();
                 hintLabel->setText(hint);
                 hintLabel->setFontSize(Style::fontSizeCaption * 0.85F);
@@ -1872,8 +2058,11 @@ void LockSurface::rebuildSessionButtons() {
               }
             },
     });
-    m_sessionButtons.push_back(button.get());
-    m_sessionRow->addChild(std::move(button));
+    if (round) {
+      button->setSize(36.0F, 36.0F);
+    }
+    buttons.push_back(button.get());
+    row->addChild(std::move(button));
   }
 }
 

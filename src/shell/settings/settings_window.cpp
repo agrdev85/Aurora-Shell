@@ -1145,8 +1145,9 @@ bool SettingsWindow::onPointerEvent(const PointerEvent& event) {
           && (!pendingPageScope.empty() || !pendingSettingPaths.empty())
           && m_pendingResetPageScope == pendingPageScope
           && m_pendingResetSettingPaths == pendingSettingPaths) {
-        m_pendingResetPageScope.clear();
-        m_pendingResetSettingPaths.clear();
+  m_pendingResetPageScope.clear();
+  m_pendingResetSettingPaths.clear();
+  m_pendingDeleteLookId.clear();
         m_rebuildRequested = true;
         m_surface->requestLayout();
       }

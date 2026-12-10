@@ -6,8 +6,10 @@
 #include "shell/settings/settings_registry.h"
 #include "shell/settings/settings_registry_common.h"
 
+#include <cstddef>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace settings::registry {
@@ -19,6 +21,58 @@ namespace settings::registry {
         return configured;
       }
       return defaultKeybindSet(action);
+    }
+
+    struct KeybindActionSpec {
+      KeybindAction action;
+      std::string_view id;
+      std::string_view pathKey;
+      std::vector<KeyChord> KeybindsConfig::*member;
+      std::string_view keywords;
+    };
+
+    const std::vector<KeybindActionSpec>& keybindActionSpecs() {
+      static const std::vector<KeybindActionSpec> specs = {
+          {KeybindAction::Validate, "validate", "validate", &KeybindsConfig::validate,
+           "keybind shortcut hotkey enter accept submit confirm"},
+          {KeybindAction::Cancel, "cancel", "cancel", &KeybindsConfig::cancel,
+           "keybind shortcut hotkey escape close dismiss"},
+          {KeybindAction::Left, "left", "left", &KeybindsConfig::left, "keybind shortcut hotkey arrow move"},
+          {KeybindAction::Right, "right", "right", &KeybindsConfig::right, "keybind shortcut hotkey arrow move"},
+          {KeybindAction::Up, "up", "up", &KeybindsConfig::up, "keybind shortcut hotkey arrow move"},
+          {KeybindAction::Down, "down", "down", &KeybindsConfig::down, "keybind shortcut hotkey arrow move"},
+          {KeybindAction::TabPrevious, "tab-previous", "tab_previous", &KeybindsConfig::tabPrevious,
+           "keybind shortcut hotkey shift tab focus pane"},
+          {KeybindAction::TabNext, "tab-next", "tab_next", &KeybindsConfig::tabNext,
+           "keybind shortcut hotkey tab focus pane"},
+          {KeybindAction::CategoryPrevious, "category-previous", "category_previous", &KeybindsConfig::categoryPrevious,
+           "keybind shortcut hotkey cycle tab category previous"},
+          {KeybindAction::CategoryNext, "category-next", "category_next", &KeybindsConfig::categoryNext,
+           "keybind shortcut hotkey cycle tab category next"},
+          {KeybindAction::Copy, "copy", "copy", &KeybindsConfig::copy, "keybind shortcut hotkey copy clipboard"},
+          {KeybindAction::Save, "save", "save", &KeybindsConfig::save, "keybind shortcut hotkey save file"},
+          {KeybindAction::SelectAll, "select-all", "select_all", &KeybindsConfig::selectAll,
+           "keybind shortcut hotkey select all screenshot region desktop"},
+          {KeybindAction::Delete, "delete", "delete", &KeybindsConfig::deleteEntry,
+           "keybind shortcut hotkey delete remove clear"},
+      };
+      return specs;
+    }
+
+    std::string keybindLabelKey(std::string_view id, std::string_view part) {
+      return "settings.schema.keybinds." + std::string(id) + "." + std::string(part);
+    }
+
+    std::string chordSearchSuffix(const std::vector<KeyChord>& items) {
+      std::string suffix;
+      for (const auto& chord : items) {
+        const std::string serialized = keyChordToString(chord);
+        if (!serialized.empty()) {
+          suffix += ' ';
+          suffix += serialized;
+        }
+      }
+      return suffix;
     }
 
   } // namespace
@@ -35,103 +89,57 @@ namespace settings::registry {
         },
         "niri compositor keybind shortcut custom spawn command"
     ));
-    entries.push_back(makeEntry(
-        SettingsSection::Keybinds, "keybinds", tr("settings.schema.keybinds.validate.label"),
-        tr("settings.schema.keybinds.validate.description"), {"keybinds", "validate"},
-        KeybindListSetting{
-            .items = effectiveKeybindItems(cfg.keybinds.validate, KeybindAction::Validate), .maxItems = 4
-        },
-        "keybind shortcut hotkey enter accept submit confirm"
-    ));
-    entries.push_back(makeEntry(
-        SettingsSection::Keybinds, "keybinds", tr("settings.schema.keybinds.cancel.label"),
-        tr("settings.schema.keybinds.cancel.description"), {"keybinds", "cancel"},
-        KeybindListSetting{.items = effectiveKeybindItems(cfg.keybinds.cancel, KeybindAction::Cancel), .maxItems = 4},
-        "keybind shortcut hotkey escape close dismiss"
-    ));
-    entries.push_back(makeEntry(
-        SettingsSection::Keybinds, "keybinds", tr("settings.schema.keybinds.left.label"),
-        tr("settings.schema.keybinds.left.description"), {"keybinds", "left"},
-        KeybindListSetting{.items = effectiveKeybindItems(cfg.keybinds.left, KeybindAction::Left), .maxItems = 4},
-        "keybind shortcut hotkey arrow move"
-    ));
-    entries.push_back(makeEntry(
-        SettingsSection::Keybinds, "keybinds", tr("settings.schema.keybinds.right.label"),
-        tr("settings.schema.keybinds.right.description"), {"keybinds", "right"},
-        KeybindListSetting{.items = effectiveKeybindItems(cfg.keybinds.right, KeybindAction::Right), .maxItems = 4},
-        "keybind shortcut hotkey arrow move"
-    ));
-    entries.push_back(makeEntry(
-        SettingsSection::Keybinds, "keybinds", tr("settings.schema.keybinds.up.label"),
-        tr("settings.schema.keybinds.up.description"), {"keybinds", "up"},
-        KeybindListSetting{.items = effectiveKeybindItems(cfg.keybinds.up, KeybindAction::Up), .maxItems = 4},
-        "keybind shortcut hotkey arrow move"
-    ));
-    entries.push_back(makeEntry(
-        SettingsSection::Keybinds, "keybinds", tr("settings.schema.keybinds.down.label"),
-        tr("settings.schema.keybinds.down.description"), {"keybinds", "down"},
-        KeybindListSetting{.items = effectiveKeybindItems(cfg.keybinds.down, KeybindAction::Down), .maxItems = 4},
-        "keybind shortcut hotkey arrow move"
-    ));
-    entries.push_back(makeEntry(
-        SettingsSection::Keybinds, "keybinds", tr("settings.schema.keybinds.tab-previous.label"),
-        tr("settings.schema.keybinds.tab-previous.description"), {"keybinds", "tab_previous"},
-        KeybindListSetting{
-            .items = effectiveKeybindItems(cfg.keybinds.tabPrevious, KeybindAction::TabPrevious), .maxItems = 4
-        },
-        "keybind shortcut hotkey shift tab focus pane"
-    ));
-    entries.push_back(makeEntry(
-        SettingsSection::Keybinds, "keybinds", tr("settings.schema.keybinds.tab-next.label"),
-        tr("settings.schema.keybinds.tab-next.description"), {"keybinds", "tab_next"},
-        KeybindListSetting{.items = effectiveKeybindItems(cfg.keybinds.tabNext, KeybindAction::TabNext), .maxItems = 4},
-        "keybind shortcut hotkey tab focus pane"
-    ));
-    entries.push_back(makeEntry(
-        SettingsSection::Keybinds, "keybinds", tr("settings.schema.keybinds.category-previous.label"),
-        tr("settings.schema.keybinds.category-previous.description"), {"keybinds", "category_previous"},
-        KeybindListSetting{
-            .items = effectiveKeybindItems(cfg.keybinds.categoryPrevious, KeybindAction::CategoryPrevious),
-            .maxItems = 4
-        },
-        "keybind shortcut hotkey cycle tab category previous"
-    ));
-    entries.push_back(makeEntry(
-        SettingsSection::Keybinds, "keybinds", tr("settings.schema.keybinds.category-next.label"),
-        tr("settings.schema.keybinds.category-next.description"), {"keybinds", "category_next"},
-        KeybindListSetting{
-            .items = effectiveKeybindItems(cfg.keybinds.categoryNext, KeybindAction::CategoryNext), .maxItems = 4
-        },
-        "keybind shortcut hotkey cycle tab category next"
-    ));
-    entries.push_back(makeEntry(
-        SettingsSection::Keybinds, "keybinds", tr("settings.schema.keybinds.copy.label"),
-        tr("settings.schema.keybinds.copy.description"), {"keybinds", "copy"},
-        KeybindListSetting{.items = effectiveKeybindItems(cfg.keybinds.copy, KeybindAction::Copy), .maxItems = 4},
-        "keybind shortcut hotkey copy clipboard"
-    ));
-    entries.push_back(makeEntry(
-        SettingsSection::Keybinds, "keybinds", tr("settings.schema.keybinds.save.label"),
-        tr("settings.schema.keybinds.save.description"), {"keybinds", "save"},
-        KeybindListSetting{.items = effectiveKeybindItems(cfg.keybinds.save, KeybindAction::Save), .maxItems = 4},
-        "keybind shortcut hotkey save file"
-    ));
-    entries.push_back(makeEntry(
-        SettingsSection::Keybinds, "keybinds", tr("settings.schema.keybinds.select-all.label"),
-        tr("settings.schema.keybinds.select-all.description"), {"keybinds", "select_all"},
-        KeybindListSetting{
-            .items = effectiveKeybindItems(cfg.keybinds.selectAll, KeybindAction::SelectAll), .maxItems = 4
-        },
-        "keybind shortcut hotkey select all screenshot region desktop"
-    ));
-    entries.push_back(makeEntry(
-        SettingsSection::Keybinds, "keybinds", tr("settings.schema.keybinds.delete.label"),
-        tr("settings.schema.keybinds.delete.description"), {"keybinds", "delete"},
-        KeybindListSetting{
-            .items = effectiveKeybindItems(cfg.keybinds.deleteEntry, KeybindAction::Delete), .maxItems = 4
-        },
-        "keybind shortcut hotkey delete remove clear"
-    ));
+
+    const auto& specs = keybindActionSpecs();
+    std::vector<std::vector<KeyChord>> effectiveItems;
+    effectiveItems.reserve(specs.size());
+    std::vector<std::string> titles;
+    titles.reserve(specs.size());
+    for (const auto& spec : specs) {
+      effectiveItems.push_back(effectiveKeybindItems(cfg.keybinds.*spec.member, spec.action));
+      titles.push_back(tr(keybindLabelKey(spec.id, "label")));
+    }
+
+    std::unordered_map<std::string, std::string> chordOwners;
+    for (std::size_t i = 0; i < specs.size(); ++i) {
+      for (const auto& chord : effectiveItems[i]) {
+        const std::string serialized = keyChordToString(chord);
+        if (!serialized.empty()) {
+          chordOwners.try_emplace(serialized, titles[i]);
+        }
+      }
+    }
+
+    for (std::size_t i = 0; i < specs.size(); ++i) {
+      const auto& spec = specs[i];
+      std::unordered_map<std::string, std::string> duplicates;
+      std::unordered_map<std::string, int> ownCounts;
+      for (const auto& chord : effectiveItems[i]) {
+        const std::string serialized = keyChordToString(chord);
+        if (serialized.empty()) {
+          continue;
+        }
+        const int count = ++ownCounts[serialized];
+        const auto ownerIt = chordOwners.find(serialized);
+        if (ownerIt != chordOwners.end() && ownerIt->second != titles[i]) {
+          duplicates[serialized] = ownerIt->second;
+        } else if (count > 1) {
+          duplicates[serialized] = titles[i];
+        }
+      }
+      const std::string searchText = std::string(spec.keywords) + " " + std::string(spec.id)
+          + chordSearchSuffix(defaultKeybindSet(spec.action)) + chordSearchSuffix(effectiveItems[i]);
+      entries.push_back(makeEntry(
+          SettingsSection::Keybinds, "keybinds", titles[i], tr(keybindLabelKey(spec.id, "description")),
+          {"keybinds", std::string(spec.pathKey)},
+          KeybindListSetting{
+              .items = effectiveItems[i],
+              .maxItems = 4,
+              .duplicates = std::move(duplicates),
+          },
+          searchText
+      ));
+    }
   }
 
 } // namespace settings::registry

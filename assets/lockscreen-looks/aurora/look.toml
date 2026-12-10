@@ -1,0 +1,94 @@
+[look]
+id = "aurora"
+name = "Aurora"
+description = "Avatar abajo, reloj centrado y botones de sesión redondos y compactos."
+
+[lockscreen]
+wallpaper = "background.jpg"
+blurred_desktop = false
+blur_intensity = 0.0
+tint_intensity = 0.10
+tint_color = "#2C001E"
+
+[lockscreen_widgets]
+enabled = true
+schema_version = 2
+widget_order = ["clock-main", "date-main", "login"]
+
+[lockscreen_widgets.grid]
+visible = false
+cell_size = 16
+major_interval = 4
+
+[lockscreen_widgets.widget."clock-main"]
+type = "clock"
+cx = 683.0
+cy = 210.0
+box_width = 700.0
+box_height = 170.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."clock-main".settings]
+clock_style = "digital"
+format = "{:%H:%M}"
+center_text = true
+color = "#FFFFFF"
+shadow = true
+background = false
+
+[lockscreen_widgets.widget."date-main"]
+type = "clock"
+cx = 683.0
+cy = 315.0
+box_width = 700.0
+box_height = 70.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."date-main".settings]
+clock_style = "digital"
+format = "{:%A %d %B}"
+center_text = true
+color = "#F2E9F0"
+shadow = false
+background = false
+
+[lockscreen_widgets.widget."login"]
+type = "login_box"
+output = "eDP-1"
+cx = 683.0
+cy = 585.0
+box_width = 420.0
+box_height = 190.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."login".settings]
+layout = "password_first"
+background_color = "#2C001E"
+background_opacity = 0.45
+background_radius = 18
+input_opacity = 0.85
+input_radius = 10
+show_session_buttons = true
+session_buttons_round = true
+session_buttons_position = "bottom"
+session_buttons_size = 24
+session_buttons_spacing = 8
+show_avatar = true
+show_media = false
+show_media_controls = false
+show_weather = false
+show_login_button = true
+show_password_reveal = true
+show_unlock_hint = false
+show_caps_lock = true
+show_keyboard_layout = true
+center_password_text = false

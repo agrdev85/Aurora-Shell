@@ -256,6 +256,7 @@ namespace settings {
   struct KeybindListSetting {
     std::vector<KeyChord> items;
     std::size_t maxItems = 0;
+    std::unordered_map<std::string, std::string> duplicates;
   };
 
   struct SessionPanelActionsSetting {

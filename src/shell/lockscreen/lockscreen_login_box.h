@@ -36,6 +36,11 @@ namespace lockscreen_login_box {
   constexpr std::string_view kShowKeyboardLayoutKey = "show_keyboard_layout";
   constexpr std::string_view kShowUnlockHintKey = "show_unlock_hint";
   constexpr std::string_view kShowPasswordRevealKey = "show_password_reveal";
+  constexpr std::string_view kShowAvatarKey = "show_avatar";
+  constexpr std::string_view kSessionButtonsRoundKey = "session_buttons_round";
+  constexpr std::string_view kSessionButtonsPositionKey = "session_buttons_position";
+  constexpr std::string_view kSessionButtonsPositionPanel = "panel";
+  constexpr std::string_view kSessionButtonsPositionBottom = "bottom";
 
   enum class LayoutMode : std::uint8_t {
     Compact,
@@ -59,6 +64,9 @@ namespace lockscreen_login_box {
     bool showMediaControls = true;
     bool showWeather = true;
     bool showUnlockHint = true;
+    bool showAvatar = false;
+    bool sessionButtonsRound = false;
+    bool sessionButtonsOnBottom = false;
   };
 
   // Regular info row media/weather visibility (both may be off).

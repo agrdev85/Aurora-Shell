@@ -1,0 +1,86 @@
+[look]
+id = "aurora-legacy"
+name = "Aurora Legacy"
+description = "Reloj y fecha arriba; login regular abajo con media y clima."
+
+[lockscreen]
+wallpaper = "background.png"
+blurred_desktop = false
+blur_intensity = 0.0
+tint_intensity = 0.05
+tint_color = "#0B1020"
+
+[lockscreen_widgets]
+enabled = true
+schema_version = 2
+widget_order = ["clock-main", "date-main", "login"]
+
+[lockscreen_widgets.grid]
+visible = false
+cell_size = 16
+major_interval = 4
+[lockscreen_widgets.widget."clock-main"]
+type = "clock"
+cx = 683.0
+cy = 140.0
+box_width = 700.0
+box_height = 170.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."clock-main".settings]
+clock_style = "digital"
+format = "{:%H:%M}"
+center_text = true
+color = "#F8FAFC"
+shadow = true
+background = false
+[lockscreen_widgets.widget."date-main"]
+type = "clock"
+cx = 683.0
+cy = 255.0
+box_width = 700.0
+box_height = 70.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."date-main".settings]
+clock_style = "digital"
+format = "{:%A %d %B}"
+center_text = true
+color = "#D6E0F5"
+shadow = false
+background = false
+[lockscreen_widgets.widget."login"]
+type = "login_box"
+output = "eDP-1"
+cx = 683.0
+cy = 570.0
+box_width = 810.0
+box_height = 196.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."login".settings]
+layout = "regular"
+background_color = "#111827"
+background_opacity = 0.86
+background_radius = 14
+input_opacity = 1.0
+input_radius = 6
+show_session_buttons = true
+show_media = true
+show_media_controls = true
+show_weather = true
+show_login_button = true
+show_password_reveal = true
+show_unlock_hint = true
+show_caps_lock = true
+show_keyboard_layout = true
+center_password_text = false

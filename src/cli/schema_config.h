@@ -293,6 +293,107 @@ namespace aurora::cli {
       false,
   };
 
+  inline constexpr Command kConfigListLockscreenLooksCmd{
+      "list-lockscreen-looks",
+      "List bundled and user lock screen looks",
+      "Lists built-in lock screen looks from the application assets and user looks from\n"
+      "the config directory. User looks override a built-in look with the same id.",
+      {},
+      {},
+      {},
+      {},
+      false,
+  };
+  inline constexpr std::array kConfigApplyLockscreenLookPositionals{
+      Positional{"id", "Lock screen look id", {}, true, false, false},
+  };
+  inline constexpr Command kConfigApplyLockscreenLookCmd{
+      "apply-lockscreen-look",
+      "Apply a lock screen look",
+      "Applies the look's visual lock screen settings and replaces [lockscreen_widgets]\n"
+      "with the look snapshot. Security settings and other lock screen options are kept.",
+      {},
+      {},
+      kConfigApplyLockscreenLookPositionals,
+      {},
+      false,
+  };
+  inline constexpr Command kConfigCurrentLockscreenLookCmd{
+      "current-lockscreen-look",
+      "Print the active lock screen look id",
+      {},
+      {},
+      {},
+      {},
+      {},
+      false,
+  };
+  inline constexpr Command kConfigResetLockscreenLookCmd{
+      "reset-lockscreen-look",
+      "Clear the active lock screen look label",
+      "Removes the look label without changing the current lock screen appearance.",
+      {},
+      {},
+      {},
+      {},
+      false,
+  };
+  inline constexpr std::array kConfigSaveLockscreenLookPositionals{
+      Positional{"name", "Lock screen look name", {}, true, false, false},
+  };
+  inline constexpr Command kConfigSaveLockscreenLookCmd{
+      "save-lockscreen-look",
+      "Save the current lock screen as a user look",
+      "Captures the current lock screen visual settings, wallpaper and widget layout into\n"
+      "a user look under the config directory, then activates it.",
+      {},
+      {},
+      kConfigSaveLockscreenLookPositionals,
+      {},
+      false,
+  };
+  inline constexpr std::array kConfigExportLockscreenLookPositionals{
+      Positional{"id", "Lock screen look id", {}, true, false, false},
+      Positional{"output", "Output .aurora-look archive", {}, true, false, false},
+  };
+  inline constexpr Command kConfigExportLockscreenLookCmd{
+      "export-lockscreen-look",
+      "Export a lock screen look",
+      "Writes the look bundle to a .aurora-look archive.",
+      {},
+      {},
+      kConfigExportLockscreenLookPositionals,
+      {},
+      false,
+  };
+  inline constexpr std::array kConfigImportLockscreenLookPositionals{
+      Positional{"file", "Look archive to import", {}, true, false, false},
+  };
+  inline constexpr Command kConfigImportLockscreenLookCmd{
+      "import-lockscreen-look",
+      "Import a lock screen look",
+      "Extracts a .aurora-look archive into the user look library. An existing user look\n"
+      "with the same id is replaced.",
+      {},
+      {},
+      kConfigImportLockscreenLookPositionals,
+      {},
+      false,
+  };
+  inline constexpr std::array kConfigDeleteLockscreenLookPositionals{
+      Positional{"id", "Lock screen look id", {}, true, false, false},
+  };
+  inline constexpr Command kConfigDeleteLockscreenLookCmd{
+      "delete-lockscreen-look",
+      "Delete a user lock screen look",
+      "Removes a user look from the config directory. Bundled looks cannot be deleted.",
+      {},
+      {},
+      kConfigDeleteLockscreenLookPositionals,
+      {},
+      false,
+  };
+
   inline constexpr std::array kConfigSubcommands{
       kConfigExportCmd,
       kConfigExportPresetCmd,
@@ -300,6 +401,14 @@ namespace aurora::cli {
       kConfigApplyPresetCmd,
       kConfigResetPresetCmd,
       kConfigListPresetsCmd,
+      kConfigListLockscreenLooksCmd,
+      kConfigApplyLockscreenLookCmd,
+      kConfigCurrentLockscreenLookCmd,
+      kConfigResetLockscreenLookCmd,
+      kConfigSaveLockscreenLookCmd,
+      kConfigExportLockscreenLookCmd,
+      kConfigImportLockscreenLookCmd,
+      kConfigDeleteLockscreenLookCmd,
       kConfigSavePresetCmd,
       kConfigBackupPresetCmd,
       kConfigRestorePresetCmd,

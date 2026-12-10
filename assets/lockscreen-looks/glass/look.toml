@@ -1,0 +1,105 @@
+[look]
+id = "glass"
+name = "Glass"
+description = "Reloj y media a la izquierda; tarjeta regular translúcida a la derecha."
+
+[lockscreen]
+wallpaper = "background.png"
+blurred_desktop = false
+blur_intensity = 0.0
+tint_intensity = 0.08
+tint_color = "#03131E"
+
+[lockscreen_widgets]
+enabled = true
+schema_version = 2
+widget_order = ["clock-main", "date-main", "media-main", "login"]
+
+[lockscreen_widgets.grid]
+visible = false
+cell_size = 16
+major_interval = 4
+[lockscreen_widgets.widget."clock-main"]
+type = "clock"
+cx = 320.0
+cy = 170.0
+box_width = 520.0
+box_height = 160.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."clock-main".settings]
+clock_style = "digital"
+format = "{:%H:%M}"
+center_text = true
+color = "#F8FAFC"
+shadow = true
+background = false
+[lockscreen_widgets.widget."date-main"]
+type = "clock"
+cx = 320.0
+cy = 275.0
+box_width = 520.0
+box_height = 70.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."date-main".settings]
+clock_style = "digital"
+format = "{:%A %d %B}"
+center_text = true
+color = "#CFE8F5"
+shadow = false
+background = false
+[lockscreen_widgets.widget."media-main"]
+type = "media_player"
+cx = 330.0
+cy = 450.0
+box_width = 460.0
+box_height = 180.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."media-main".settings]
+layout = "horizontal"
+color = "#F8FAFC"
+shadow = false
+hide_when_no_media = true
+album_art_background = false
+audio_visualizer = false
+background = false
+[lockscreen_widgets.widget."login"]
+type = "login_box"
+output = "eDP-1"
+cx = 970.0
+cy = 400.0
+box_width = 760.0
+box_height = 220.0
+placement_width = 1366.0
+placement_height = 768.0
+rotation = 0.0
+enabled = true
+
+[lockscreen_widgets.widget."login".settings]
+layout = "regular"
+background_color = "#0F172A"
+background_opacity = 0.55
+background_radius = 20
+input_opacity = 0.65
+input_radius = 10
+show_session_buttons = true
+show_media = false
+show_media_controls = false
+show_weather = false
+show_login_button = true
+show_password_reveal = true
+show_unlock_hint = true
+show_caps_lock = true
+show_keyboard_layout = true
+center_password_text = false

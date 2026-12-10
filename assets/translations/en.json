@@ -1760,6 +1760,50 @@
         "unknown": "Unknown"
       }
     },
+    "lockscreen": {
+      "looks": {
+        "title": "Looks",
+        "description": "Apply a complete lock screen layout, or save and share your own.",
+        "empty": "No lock screen looks available.",
+        "search-placeholder": "Search styles…",
+        "no-results": "No styles match your search.",
+        "badge-built-in": "Built-in",
+        "badge-user": "User",
+        "badge-active": "Active",
+        "custom-description": "Custom look saved from the current lock screen.",
+        "descriptions": {
+          "aurora": "Avatar below, centered clock and compact round session buttons.",
+          "aurora-legacy": "Clock and date at the top; regular login below with media and weather.",
+          "cinematic": "Large clock at bottom-left; login on the right.",
+          "glass": "Clock and media on the left; translucent regular card on the right.",
+          "gnome": "Centered time and date at the top; compact login centered below.",
+          "light": "Dark clock at top-left; dark card on the right.",
+          "minimal": "Huge centered clock; minimal login below.",
+          "split": "Clock and media on the left; login on the right.",
+          "terminal": "Monospaced clock and prompt; compact login at bottom-left.",
+          "ubuntu": "Avatar at the top, centered clock and round session buttons below, GNOME-style."
+        },
+        "apply": "Apply",
+        "applied": "Lock screen look applied",
+        "export": "Export",
+        "exported": "Lock screen look exported",
+        "import": "Import",
+        "imported": "Lock screen look imported",
+        "delete": "Delete",
+        "confirm-delete": "Confirm delete",
+        "deleted": "Lock screen look deleted",
+        "error": "Lock screen look error",
+        "save-current": "Save current",
+        "save-dialog": {
+          "title": "Save lock screen look",
+          "description": "Save the current wallpaper, visual settings and widget layout as a reusable look.",
+          "placeholder": "Look name",
+          "action": "Save",
+          "invalid": "Could not save the look with that name.",
+          "done": "Lock screen look saved"
+        }
+      }
+    },
     "idle": {
       "behavior": {
         "add": "Add Behavior",
@@ -1840,6 +1884,7 @@
         "lifecycle": "Lifecycle",
         "location": "Location",
         "lock-screen": "Lock Screen",
+        "looks": "Styles",
         "media": "Media",
         "monitor": "System Monitor",
         "monitor-polling": "Poll Intervals",
@@ -3136,6 +3181,9 @@
           "description": "Move focus or selection up one row",
           "label": "Navigate Up"
         },
+        "duplicate": {
+          "tooltip": "This chord is already assigned to {action}"
+        },
         "validate": {
           "description": "Confirm selections, submit inputs, or activate the focused item",
           "label": "Confirm"
@@ -4052,6 +4100,10 @@
         }
       },
       "shell": {
+        "use-wallpaper-as-avatar": {
+          "description": "Sync the avatar with the current wallpaper.",
+          "label": "Use wallpaper as avatar"
+        },
         "avatar-path": {
           "description": "Path to a custom avatar image; large images are cropped and resized automatically",
           "label": "Avatar Path",
