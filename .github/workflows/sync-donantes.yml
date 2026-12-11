@@ -1,0 +1,39 @@
+name: Sync donantes
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-donantes
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'agrdev85/Aurora-Shell'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Publicar donantes verificados
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 web-aurora-donaciones/tools/sync_supporters.py --write
+      - name: Commit si hay cambios
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web-aurora-donaciones/site/data/supporters.json README.md CREDITS.md
+          if git diff --cached --quiet; then
+            echo "Sin cambios en donantes."
+          else
+            git commit -m "chore: actualizar donantes verificados"
+            git push origin HEAD:main
+          fi
