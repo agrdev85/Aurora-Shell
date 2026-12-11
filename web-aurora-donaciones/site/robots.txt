@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://agrdev85.github.io/Aurora-Shell/sitemap.xml
