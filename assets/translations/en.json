@@ -1248,6 +1248,11 @@
         "recording-placeholder": "Press a key combination…",
         "unset-placeholder": "Click to bind…"
       },
+      "niri-binds": {
+        "add-command": "Pick an app or type a command",
+        "capture-key": "Capture key…",
+        "search-placeholder": "Search by app or chord…"
+      },
       "list": {
         "add-entry": "Add entry",
         "add-entry-placeholder": "Add entry…",
@@ -1611,6 +1616,9 @@
     "errors": {
       "avatar-accounts": "Could not update the system account avatar.",
       "avatar-invalid-path": "The selected avatar path is not a readable image file.",
+      "niri-app-not-found": "Application not found",
+      "niri-duplicate-app": "This command already has the shortcut {chord}",
+      "niri-duplicate-chord": "Chord already assigned to {command}",
       "avatar-load": "Could not load the selected image. Use PNG, JPEG, WebP, GIF, BMP, or SVG.",
       "avatar-write": "Could not prepare the avatar image for saving.",
       "bar": {
@@ -4106,6 +4114,7 @@
         },
         "avatar-path": {
           "description": "Path to a custom avatar image; large images are cropped and resized automatically",
+          "disabled-tooltip": "Disabled: the current wallpaper is being used as the avatar.",
           "label": "Avatar Path",
           "placeholder": "/path/to/avatar.png"
         },

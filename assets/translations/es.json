@@ -1090,6 +1090,11 @@
         "recording-placeholder": "Presiona una combinación de teclas…",
         "unset-placeholder": "Haz clic para asignar…"
       },
+      "niri-binds": {
+        "add-command": "Elige una app o escribe un comando",
+        "capture-key": "Capturar tecla…",
+        "search-placeholder": "Buscar por app o combinación…"
+      },
       "list": {
         "add-entry-placeholder": "Agregar entrada…"
       },
@@ -1439,6 +1444,9 @@
     "errors": {
       "avatar-accounts": "No se pudo actualizar el avatar de la cuenta del sistema.",
       "avatar-invalid-path": "La ruta de avatar seleccionada no es un archivo de imagen legible.",
+      "niri-app-not-found": "Aplicación no encontrada",
+      "niri-duplicate-app": "Este comando ya tiene el atajo {chord}",
+      "niri-duplicate-chord": "Combinación ya asignada a {command}",
       "avatar-load": "No se puede cargar la imagen seleccionada. Usa PNG, JPEG, WebP, GIF, BMP o SVG.",
       "avatar-write": "No se pudo preparar la imagen del avatar para guardarla.",
       "bar": {
@@ -3563,6 +3571,7 @@
         },
         "avatar-path": {
           "description": "Ruta a una imagen de avatar personalizada; las imágenes grandes se recortan y redimensionan automáticamente",
+          "disabled-tooltip": "Desactivado: Se está usando el fondo de pantalla actual como avatar.",
           "label": "Ruta del avatar",
           "placeholder": "/path/to/avatar.png"
         },

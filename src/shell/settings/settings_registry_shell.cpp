@@ -29,11 +29,12 @@ namespace settings::registry {
               .value = env.shellAvatarPath,
               .placeholder = tr("settings.schema.shell.avatar-path.placeholder"),
               .browseMode = TextSettingBrowseMode::OpenFile,
-              .browseFileExtensions = DirectoryScanner::imageExtensionFilter(true)
+              .browseFileExtensions = DirectoryScanner::imageExtensionFilter(true),
+              .enabled = !cfg.shell.useWallpaperAsAvatar,
+              .disabledTooltip = tr("settings.schema.shell.avatar-path.disabled-tooltip"),
           },
           "image picture"
       );
-      e.visibleWhen = [](const Config& c) { return !c.shell.useWallpaperAsAvatar; };
       entries.push_back(std::move(e));
     }
     entries.push_back(makeEntry(

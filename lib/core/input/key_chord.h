@@ -16,7 +16,12 @@ struct KeyChord {
 // Bare printable keys (e.g. "1", "a") are accepted — UI-level policy is
 // enforced by KeybindRecorder's ModifierPolicy, not here.
 std::optional<KeyChord> parseKeyChordSpec(std::string_view spec);
+// Like parseKeyChordSpec, but the Super family (Mod/Super/Mod4/...) is accepted
+// and kept as KeyMod::Super: Niri chords such as "Mod+T" need it.
+std::optional<KeyChord> parseNiriChordSpec(std::string_view spec);
 std::string keyChordToString(const KeyChord& chord);
+// Canonical Niri spelling: Mod+Ctrl+Alt+Shift+Key. Empty when the chord has no key.
+std::string niriChordToString(const KeyChord& chord);
 std::string keyChordDisplayLabel(const KeyChord& chord);
 bool keyChordMatches(const KeyChord& chord, std::uint32_t sym, std::uint32_t modifiers) noexcept;
 bool isPrintableKey(std::uint32_t sym);

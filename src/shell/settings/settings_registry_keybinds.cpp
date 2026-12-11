@@ -82,10 +82,8 @@ namespace settings::registry {
     entries.push_back(makeEntry(
         SettingsSection::Keybinds, "keybinds", tr("settings.schema.keybinds.niri.label"),
         tr("settings.schema.keybinds.niri.description"), {"keybinds", "niri"},
-        StringMapSetting{
+        NiriBindsSetting{
             .entries = cfg.keybinds.niriBinds,
-            .keyPlaceholder = tr("settings.schema.keybinds.niri.key-placeholder"),
-            .valuePlaceholder = tr("settings.schema.keybinds.niri.command-placeholder"),
         },
         "niri compositor keybind shortcut custom spawn command"
     ));

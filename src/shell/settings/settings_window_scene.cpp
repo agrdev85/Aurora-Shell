@@ -1063,6 +1063,8 @@ settings::SettingsContentContext SettingsWindow::makeContentContext(
             }
           },
       .focusArea = [this](InputArea* area) { m_inputDispatcher.setFocus(area); },
+      .showStatus =
+          [this](const std::string& message, bool isError) { showTransientStatus(message, isError); },
       .openBrowserUrl = [this](const std::string& url) { openBrowserUrl(url); },
       .openBarWidgetAddPopup = [this](const std::vector<std::string>& lanePath) { openBarWidgetAddPopup(lanePath); },
       .openSearchPickerPopup =

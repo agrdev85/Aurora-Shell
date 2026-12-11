@@ -41,6 +41,8 @@ public:
   // Called when a recorded chord is refused; recording stops without committing.
   void setOnReject(std::function<void(KeybindRejection)> callback);
   void setModifierPolicy(ModifierPolicy policy);
+  void setAllowSuper(bool allow);
+  void setInvalid(bool invalid);
   void setTabFocusKey(std::string key);
 
   bool isRecording() const noexcept { return m_recording; }
@@ -75,5 +77,7 @@ private:
   bool m_recording = false;
   bool m_enabled = true;
   ModifierPolicy m_modifierPolicy = ModifierPolicy::Required;
+  bool m_allowSuper = false;
+  bool m_invalid = false;
   VisualState m_visualState = VisualState::Idle;
 };

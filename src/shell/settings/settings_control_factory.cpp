@@ -12,6 +12,7 @@
 #include "shell/settings/color_spec_picker.h"
 #include "shell/settings/path_browse.h"
 #include "shell/settings/settings_content_common.h"
+#include "system/desktop_entry.h"
 #include "ui/builders.h"
 #include "ui/controls/button.h"
 #include "ui/controls/flex.h"
@@ -303,18 +304,27 @@ namespace settings {
 
     auto actions = ui::row({.align = FlexAlign::Center, .gap = Style::spaceSm * scale});
     if (overridden) {
-      actions->addChild(makeOverrideBadge());
-      if (rangeSlider != nullptr) {
-        actions->addChild(
-            makeGroupedResetButton(std::vector<std::vector<std::string>>{entry.path, rangeSlider->highPath})
-        );
-      } else if (selectSetting != nullptr && !selectSetting->linkedPath.empty()) {
-        actions->addChild(
-            makeGroupedResetButton(std::vector<std::vector<std::string>>{entry.path, selectSetting->linkedPath})
-        );
-      } else {
-        actions->addChild(makeResetButton(entry.path));
+      const auto* textSetting = std::get_if<TextSetting>(&entry.control);
+      const bool textDisabled = textSetting != nullptr && !textSetting->enabled;
+      auto badge = makeOverrideBadge();
+      if (textDisabled) {
+        badge->setOpacity(0.5F);
       }
+      actions->addChild(std::move(badge));
+      std::unique_ptr<Button> resetButton;
+      if (rangeSlider != nullptr) {
+        resetButton =
+            makeGroupedResetButton(std::vector<std::vector<std::string>>{entry.path, rangeSlider->highPath});
+      } else if (selectSetting != nullptr && !selectSetting->linkedPath.empty()) {
+        resetButton =
+            makeGroupedResetButton(std::vector<std::vector<std::string>>{entry.path, selectSetting->linkedPath});
+      } else {
+        resetButton = makeResetButton(entry.path);
+      }
+      if (textDisabled) {
+        resetButton->setEnabled(false);
+      }
+      actions->addChild(std::move(resetButton));
     }
     tagTabFocusKey(*control, joinSettingPath(entry.path));
     actions->addChild(std::move(control));
@@ -893,7 +903,8 @@ namespace settings {
   }
 
   std::unique_ptr<Input> SettingsControlFactory::makeText(
-      const std::string& value, const std::string& placeholder, const std::vector<std::string>& path, float width
+      const std::string& value, const std::string& placeholder, const std::vector<std::string>& path, float width,
+      bool enabled
   ) {
     auto& ctx = m_ctx;
     const float scale = m_scale;
@@ -911,6 +922,9 @@ namespace settings {
         .submitOnFocusLoss = true,
     });
     input->setOnChange([inputPtr](const std::string& /*text*/) { inputPtr->setInvalid(false); });
+    if (!enabled) {
+      input->setEnabled(false);
+    }
     input->setOnSubmit([configService = ctx.configService, setOverride = ctx.setOverride, path, effectiveValue = value,
                         inputPtr](const std::string& text) {
       if (configService != nullptr && !configService->validateOverride(path, ConfigOverrideValue{text})) {
@@ -931,8 +945,12 @@ namespace settings {
 
   std::unique_ptr<Node>
   SettingsControlFactory::makePathBrowse(const TextSetting& setting, std::vector<std::string> path) {
-    auto input = makeText(setting.value, setting.placeholder, path, setting.width > 0.0F ? setting.width : 280.0F);
+    auto input =
+        makeText(setting.value, setting.placeholder, path, setting.width > 0.0F ? setting.width : 280.0F, setting.enabled);
     Input* inputPtr = input.get();
+    if (!setting.enabled && !setting.disabledTooltip.empty() && inputPtr->inputArea() != nullptr) {
+      inputPtr->inputArea()->setTooltip(setting.disabledTooltip);
+    }
     const bool selectFolder = setting.browseMode == TextSettingBrowseMode::SelectFolder;
     const float scale = m_scale;
     auto& ctx = m_ctx;
@@ -942,6 +960,7 @@ namespace settings {
         ui::button({
             .glyph = selectFolder ? "folder" : "file-text",
             .glyphSize = Style::fontSizeBody * scale,
+            .enabled = setting.enabled,
             .variant = ButtonVariant::Default,
             .minWidth = Style::controlHeight * scale,
             .minHeight = Style::controlHeight * scale,
@@ -982,9 +1001,46 @@ namespace settings {
                   }
               );
             },
-        })
-    );
-  }
+          })
+      );
+    }
+
+    std::string stripExecFieldCodes(std::string_view exec) {
+      std::string result;
+      result.reserve(exec.size());
+      for (std::size_t i = 0; i < exec.size(); ++i) {
+        if (exec[i] == '%' && i + 1 < exec.size()) {
+          const char next = exec[i + 1];
+          if (next == 'f' || next == 'F' || next == 'u' || next == 'U' || next == 'd' || next == 'D' || next == 'n'
+              || next == 'N' || next == 'i' || next == 'c' || next == 'k') {
+            ++i;
+            if (i + 1 < exec.size() && exec[i + 1] == ' ') {
+              ++i;
+            }
+            continue;
+          }
+          if (next == '%') {
+            result += '%';
+            ++i;
+            continue;
+          }
+        }
+        result += exec[i];
+      }
+      return StringUtils::trim(result);
+    }
+
+    std::string normalizedNiriChordKey(std::string_view chord) {
+      if (const auto parsed = parseNiriChordSpec(chord)) {
+        return niriChordToString(*parsed);
+      }
+      return StringUtils::toLower(StringUtils::trim(chord));
+    }
+
+    bool niriChordsEqual(std::string_view lhs, std::string_view rhs) {
+      const std::string left = normalizedNiriChordKey(lhs);
+      return !left.empty() && left == normalizedNiriChordKey(rhs);
+    }
 
   std::unique_ptr<Input> SettingsControlFactory::makeOptionalNumber(
       const OptionalNumberSetting& setting, const std::vector<std::string>& path
@@ -1549,6 +1605,390 @@ namespace settings {
         })
     );
     block->addChild(std::move(addRow));
+
+    section.addChild(std::move(block));
+  }
+
+  void SettingsControlFactory::makeNiriBindsBlock(
+      Flex& section, const SettingEntry& entry, const NiriBindsSetting& binds
+  ) {
+    auto& ctx = m_ctx;
+    const float scale = m_scale;
+    const bool overridden = (ctx.configService != nullptr && ctx.configService->hasEffectiveOverride(entry.path));
+
+    auto block = makeCollectionBlock(entry, overridden);
+
+    struct NiriBindRowData {
+      std::string chord;
+      std::string command;
+    };
+    std::vector<NiriBindRowData> rows;
+    rows.reserve(binds.entries.size());
+    for (const auto& [chord, command] : binds.entries) {
+      rows.push_back({chord, command});
+    }
+    std::ranges::sort(rows, [](const NiriBindRowData& lhs, const NiriBindRowData& rhs) {
+      const std::string left = normalizedNiriChordKey(lhs.chord);
+      const std::string right = normalizedNiriChordKey(rhs.chord);
+      return left != right ? left < right : lhs.chord < rhs.chord;
+    });
+
+    const auto appSnapshot = desktopEntriesSnapshot();
+    std::vector<SelectOption> appOptions;
+    std::unordered_map<std::string, std::string> appNameByExec;
+    std::unordered_set<std::string> knownExecs;
+    if (appSnapshot != nullptr) {
+      appOptions.reserve(appSnapshot->size());
+      for (const auto& app : *appSnapshot) {
+        if (app.noDisplay || app.exec.empty()) {
+          continue;
+        }
+        const std::string clean = stripExecFieldCodes(app.exec);
+        if (clean.empty()) {
+          continue;
+        }
+        appOptions.push_back(SelectOption{.value = clean, .label = app.name, .icon = app.icon});
+        appNameByExec.emplace(StringUtils::toLower(clean), app.name);
+        knownExecs.insert(StringUtils::toLower(clean));
+        const std::size_t space = clean.find_first_of(" \t\"'");
+        knownExecs.insert(StringUtils::toLower(clean.substr(0, space)));
+      }
+    }
+    std::ranges::sort(appOptions, [](const SelectOption& lhs, const SelectOption& rhs) {
+      return StringUtils::toLower(lhs.label) < StringUtils::toLower(rhs.label);
+    });
+
+    const auto appNameFor = [&appNameByExec](const std::string& command) {
+      const auto it = appNameByExec.find(StringUtils::toLower(StringUtils::trim(command)));
+      return it != appNameByExec.end() ? it->second : StringUtils::trim(command);
+    };
+
+    std::unordered_map<std::string, int> commandCounts;
+    for (const auto& row : rows) {
+      const std::string lowered = StringUtils::toLower(StringUtils::trim(row.command));
+      if (!lowered.empty()) {
+        ++commandCounts[lowered];
+      }
+    }
+
+    const auto setAndCommit = [setOverride = ctx.setOverride, requestRebuild = ctx.requestRebuild,
+                               path = entry.path](const std::string& key, const std::string& value) {
+      auto entryPath = path;
+      entryPath.push_back(key);
+      setOverride(entryPath, value);
+      if (requestRebuild) {
+        requestRebuild();
+      }
+    };
+
+    const auto removeAndCommit = [clearOverride = ctx.clearOverride, requestRebuild = ctx.requestRebuild,
+                                  path = entry.path](const std::string& key) {
+      auto entryPath = path;
+      entryPath.push_back(key);
+      clearOverride(entryPath);
+      if (requestRebuild) {
+        requestRebuild();
+      }
+    };
+
+    const auto showError = [showStatus = ctx.showStatus](const std::string& message) {
+      if (showStatus) {
+        showStatus(message, true);
+      }
+    };
+
+    const auto validateCommand =
+        [rows, knownExecs](const std::string& selfChord, const std::string& rawCommand) -> std::optional<std::string> {
+      const std::string command = StringUtils::trim(rawCommand);
+      if (command.empty()) {
+        return std::nullopt;
+      }
+      const std::string lowered = StringUtils::toLower(command);
+      for (const auto& row : rows) {
+        if (row.chord != selfChord && StringUtils::toLower(StringUtils::trim(row.command)) == lowered) {
+          return i18n::tr("settings.errors.niri-duplicate-app", "chord", row.chord);
+        }
+      }
+      const bool singleToken = command.find_first_of(" \t\"'") == std::string::npos;
+      if (singleToken && !knownExecs.contains(lowered)) {
+        return i18n::tr("settings.errors.niri-app-not-found");
+      }
+      return std::nullopt;
+    };
+
+    auto filterRows = std::make_shared<std::vector<Flex*>>();
+    auto filterHaystacks = std::make_shared<std::vector<std::string>>();
+    const auto applyFilter = [filterRows, filterHaystacks](const std::string& query) {
+      const std::string needle = StringUtils::toLower(StringUtils::trim(query));
+      for (std::size_t i = 0; i < filterRows->size() && i < filterHaystacks->size(); ++i) {
+        (*filterRows)[i]->setVisible(needle.empty() || (*filterHaystacks)[i].contains(needle));
+      }
+    };
+
+    {
+      Input* searchPtr = nullptr;
+      auto searchInput = ui::input({
+          .out = &searchPtr,
+          .placeholder = i18n::tr("settings.controls.niri-binds.search-placeholder"),
+          .fontSize = Style::fontSizeBody * scale,
+          .controlHeight = Style::controlHeight * scale,
+          .horizontalPadding = Style::spaceSm * scale,
+          .height = Style::controlHeight * scale,
+          .flexGrow = 1.0F,
+          .submitOnFocusLoss = true,
+      });
+      searchPtr->setOnChange([applyFilter](const std::string& text) { applyFilter(text); });
+      searchPtr->setOnKeyEvent([searchPtr, applyFilter](std::uint32_t sym, std::uint32_t modifiers) {
+        if (modifiers == 0) {
+          return false;
+        }
+        const std::string chordText = niriChordToString(KeyChord{.sym = sym, .modifiers = modifiers});
+        if (chordText.empty()) {
+          return false;
+        }
+        searchPtr->setValue(chordText);
+        applyFilter(chordText);
+        return true;
+      });
+      block->addChild(std::move(searchInput));
+    }
+
+    auto list = ui::column({
+        .align = FlexAlign::Stretch,
+        .gap = Style::spaceMd * scale,
+        .fillWidth = true,
+    });
+
+    for (const auto& rowData : rows) {
+      const std::string& chordStr = rowData.chord;
+      const std::string& command = rowData.command;
+      const auto parsedChord = parseNiriChordSpec(chordStr);
+
+      std::optional<NiriBindRowData> chordDuplicateOf;
+      for (const auto& other : rows) {
+        if (other.chord != chordStr && niriChordsEqual(chordStr, other.chord)) {
+          chordDuplicateOf = other;
+          break;
+        }
+      }
+      const std::string loweredCommand = StringUtils::toLower(StringUtils::trim(command));
+      const bool commandDuplicate = !loweredCommand.empty()
+          && commandCounts.find(loweredCommand) != commandCounts.end()
+          && commandCounts.at(loweredCommand) > 1;
+
+      auto entryWrap = ui::column({
+          .align = FlexAlign::Stretch,
+          .gap = Style::spaceSm * scale,
+          .fillWidth = true,
+      });
+      Flex* entryWrapPtr = entryWrap.get();
+      filterRows->push_back(entryWrapPtr);
+      filterHaystacks->push_back(
+          StringUtils::toLower(chordStr + " " + command + " " + appNameFor(command))
+      );
+
+      auto row = ui::row({.align = FlexAlign::Center, .gap = Style::spaceMd * scale, .fillWidth = true});
+
+      auto recorder = ui::keybindRecorder({
+          .chord = parsedChord,
+          .scale = scale,
+          .unsetPlaceholder = parsedChord.has_value()
+              ? i18n::tr("settings.controls.keybind.unset-placeholder")
+              : chordStr,
+          .recordingPlaceholder = i18n::tr("settings.controls.keybind.recording-placeholder"),
+          .modifierPolicy = ModifierPolicy::Optional,
+          .allowSuper = true,
+          .width = 190.0F * scale,
+          .onCommit =
+              [rows, chordStr, command, setAndCommit, removeAndCommit, showError,
+               requestRebuild = ctx.requestRebuild](KeyChord chord) {
+                const std::string newChord = niriChordToString(chord);
+                if (newChord.empty()) {
+                  return;
+                }
+                for (const auto& other : rows) {
+                  if (other.chord != chordStr && niriChordsEqual(newChord, other.chord)) {
+                    showError(i18n::tr(
+                        "settings.errors.niri-duplicate-chord", "command", other.command
+                    ));
+                    if (requestRebuild) {
+                      requestRebuild();
+                    }
+                    return;
+                  }
+                }
+                if (newChord != chordStr) {
+                  removeAndCommit(chordStr);
+                  setAndCommit(newChord, command);
+                }
+              },
+          .configure =
+              [duplicate = chordDuplicateOf.has_value()](KeybindRecorder& rec) {
+                rec.setMinWidth(0.0F);
+                rec.setFillWidth(true);
+                rec.setClipChildren(true);
+                rec.setInvalid(duplicate);
+              },
+      });
+      row->addChild(std::move(recorder));
+
+      row->addChild(
+          ui::label({
+              .text = "->",
+              .fontSize = Style::fontSizeBody * scale,
+              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+          })
+      );
+
+      auto commandCell = ui::row({.align = FlexAlign::Center, .gap = Style::spaceXs * scale, .flexGrow = 1.0F});
+      Input* commandPtr = nullptr;
+      auto commandInput = ui::input({
+          .out = &commandPtr,
+          .value = command,
+          .placeholder = i18n::tr("settings.schema.keybinds.niri.command-placeholder"),
+          .fontSize = Style::fontSizeBody * scale,
+          .controlHeight = Style::controlHeight * scale,
+          .horizontalPadding = Style::spaceSm * scale,
+          .height = Style::controlHeight * scale,
+          .flexGrow = 1.0F,
+          .submitOnFocusLoss = true,
+      });
+      if (commandDuplicate) {
+        commandPtr->setInvalid(true);
+      }
+      commandPtr->setOnSubmit(
+          [chordStr, setAndCommit, validateCommand, showError](const std::string& text) {
+            if (const auto error = validateCommand(chordStr, text)) {
+              showError(*error);
+              return;
+            }
+            setAndCommit(chordStr, StringUtils::trim(text));
+          }
+      );
+      commandPtr->setOnChange([commandPtr](const std::string& /*text*/) { commandPtr->setInvalid(false); });
+      commandCell->addChild(std::move(commandInput));
+
+      commandCell->addChild(
+          ui::button({
+              .glyph = "apps",
+              .fontSize = Style::fontSizeBody * scale,
+              .glyphSize = Style::fontSizeBody * scale,
+              .variant = ButtonVariant::Ghost,
+              .minWidth = Style::controlHeight * scale,
+              .minHeight = Style::controlHeight * scale,
+              .paddingV = Style::spaceXs * scale,
+              .paddingH = Style::spaceSm * scale,
+              .styleRadius = Style::radiusMd,
+              .styleRadiusScale = scale,
+              .onClick =
+                  [openPopup = ctx.openSearchPickerPopup, appOptions, command, chordStr, entry,
+                   setAndCommit, validateCommand, showError]() {
+                    if (!openPopup) {
+                      return;
+                    }
+                    openPopup(SearchPickerOpenRequest{
+                        .title = entry.title,
+                        .options = appOptions,
+                        .selectedValue = command,
+                        .placeholder = i18n::tr("settings.controls.niri-binds.search-placeholder"),
+                        .emptyText = i18n::tr("settings.controls.niri-binds.search-placeholder"),
+                        .settingPath = entry.path,
+                        .onSelect =
+                            [chordStr, setAndCommit, validateCommand, showError](const std::string& picked) {
+                              if (const auto error = validateCommand(chordStr, picked)) {
+                                showError(*error);
+                                return;
+                              }
+                              setAndCommit(chordStr, StringUtils::trim(picked));
+                            },
+                    });
+                  },
+          })
+      );
+      row->addChild(std::move(commandCell));
+
+      row->addChild(
+          ui::button({
+              .glyph = "close",
+              .fontSize = Style::fontSizeCaption * scale,
+              .glyphSize = Style::fontSizeCaption * scale,
+              .variant = ButtonVariant::Ghost,
+              .minWidth = Style::controlHeight * scale,
+              .minHeight = Style::controlHeight * scale,
+              .onClick = [removeAndCommit, chordStr] { removeAndCommit(chordStr); },
+          })
+      );
+      entryWrap->addChild(std::move(row));
+
+      if (chordDuplicateOf.has_value()) {
+        entryWrap->addChild(makeLabel(
+            i18n::tr(
+                "settings.errors.niri-duplicate-chord", "command", appNameFor(chordDuplicateOf->command)
+            ),
+            Style::fontSizeCaption * scale, colorSpecFromRole(ColorRole::Error), FontWeight::Normal
+        ));
+      }
+      if (commandDuplicate) {
+        entryWrap->addChild(makeLabel(
+            i18n::tr("settings.errors.niri-duplicate-app", "chord", chordStr),
+            Style::fontSizeCaption * scale, colorSpecFromRole(ColorRole::Error), FontWeight::Normal
+        ));
+      }
+
+      list->addChild(std::move(entryWrap));
+    }
+
+    block->addChild(std::move(list));
+
+    {
+      auto addRow = ui::row({.align = FlexAlign::Center, .gap = Style::spaceMd * scale, .fillWidth = true});
+      auto addRecorder = ui::keybindRecorder({
+          .scale = scale,
+          .unsetPlaceholder = i18n::tr("settings.controls.niri-binds.capture-key"),
+          .recordingPlaceholder = i18n::tr("settings.controls.keybind.recording-placeholder"),
+          .modifierPolicy = ModifierPolicy::Optional,
+          .allowSuper = true,
+          .width = 190.0F * scale,
+          .onCommit =
+              [rows, setAndCommit, showError, requestRebuild = ctx.requestRebuild](KeyChord chord) {
+                const std::string newChord = niriChordToString(chord);
+                if (newChord.empty()) {
+                  return;
+                }
+                for (const auto& other : rows) {
+                  if (niriChordsEqual(newChord, other.chord)) {
+                    showError(i18n::tr(
+                        "settings.errors.niri-duplicate-chord", "command", other.command
+                    ));
+                    if (requestRebuild) {
+                      requestRebuild();
+                    }
+                    return;
+                  }
+                }
+                setAndCommit(newChord, "");
+              },
+          .configure = [](KeybindRecorder& recorder) {
+            recorder.setMinWidth(0.0F);
+            recorder.setFillWidth(true);
+            recorder.setClipChildren(true);
+          },
+      });
+      addRow->addChild(std::move(addRecorder));
+      addRow->addChild(
+          ui::label({
+              .text = i18n::tr("settings.controls.niri-binds.add-command"),
+              .fontSize = Style::fontSizeBody * scale,
+              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+              .flexGrow = 1.0F,
+          })
+      );
+      block->addChild(std::move(addRow));
+    }
+
+    if (overridden) {
+      block->addChild(makeOverrideResetActions(entry.path));
+    }
 
     section.addChild(std::move(block));
   }

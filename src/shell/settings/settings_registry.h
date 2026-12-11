@@ -195,6 +195,8 @@ namespace settings {
     std::vector<std::string> browseFileExtensions;
     /// When the current value is empty, open the file picker here if the path exists.
     std::string browseFallbackDirectory;
+    bool enabled = true;
+    std::string disabledTooltip;
   };
 
   struct OptionalNumberSetting {
@@ -259,6 +261,10 @@ namespace settings {
     std::unordered_map<std::string, std::string> duplicates;
   };
 
+  struct NiriBindsSetting {
+    std::unordered_map<std::string, std::string> entries;
+  };
+
   struct SessionPanelActionsSetting {
     std::vector<SessionPanelActionConfig> items;
   };
@@ -314,7 +320,8 @@ namespace settings {
   using SettingControl = std::variant<
       ToggleSetting, SelectSetting, SliderSetting, RangeSliderSetting, TextSetting, OptionalNumberSetting,
       OptionalStepperSetting, StepperSetting, LengthSetting, ListSetting, StringMapSetting, ShortcutListSetting,
-      KeybindListSetting, SessionPanelActionsSetting, IdleBehaviorsSetting, NotificationFiltersSetting,
+      KeybindListSetting, NiriBindsSetting, SessionPanelActionsSetting, IdleBehaviorsSetting,
+      NotificationFiltersSetting,
       MultiSelectSetting, TemplateGridSetting, ButtonSetting, ColorSpecPickerSetting, SearchPickerSetting,
       GestureActionSetting, ThemePreviewSetting, ControlCenterNavItemsSetting>;
 

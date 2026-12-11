@@ -35,6 +35,11 @@ namespace shell {
   // Large images are center-cropped and downscaled before AccountsService accepts them.
   AvatarApplyResult applyAvatarPath(AccountsService* accounts, ConfigService* config, std::string_view path);
 
+  // Regenerates avatar_dynamic.png (256px) from the current wallpaper and points
+  // AccountsService (or ~/.face as fallback) at it; when the toggle is off, restores
+  // the manual avatar instead. Does not change shell.avatar_path.
+  AvatarApplyResult syncDynamicAvatar(AccountsService* accounts, ConfigService* config);
+
   const char* avatarApplyErrorTranslationKey(AvatarApplyError error) noexcept;
 
 } // namespace shell

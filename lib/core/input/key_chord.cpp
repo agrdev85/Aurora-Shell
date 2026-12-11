@@ -117,12 +117,86 @@ std::optional<KeyChord> parseKeyChordSpec(std::string_view rawSpec) {
   return KeyChord{.sym = static_cast<std::uint32_t>(sym), .modifiers = modifiers};
 }
 
+std::optional<KeyChord> parseNiriChordSpec(std::string_view rawSpec) {
+  const std::string spec = StringUtils::trim(rawSpec);
+  if (spec.empty()) {
+    return std::nullopt;
+  }
+
+  std::vector<std::string> tokens;
+  std::size_t start = 0;
+  while (start <= spec.size()) {
+    const std::size_t plus = spec.find('+', start);
+    const std::size_t len = (plus == std::string::npos) ? (spec.size() - start) : (plus - start);
+    const std::string token = StringUtils::trim(std::string_view(spec).substr(start, len));
+    if (token.empty()) {
+      return std::nullopt;
+    }
+    tokens.push_back(token);
+    if (plus == std::string::npos) {
+      break;
+    }
+    start = plus + 1;
+  }
+
+  if (tokens.empty()) {
+    return std::nullopt;
+  }
+
+  std::uint32_t modifiers = 0;
+  for (std::size_t i = 0; i + 1 < tokens.size(); ++i) {
+    const std::string mod = StringUtils::toLower(tokens[i]);
+    if (mod == "ctrl" || mod == "control" || mod == "ctl") {
+      modifiers |= KeyMod::Ctrl;
+    } else if (mod == "shift") {
+      modifiers |= KeyMod::Shift;
+    } else if (mod == "alt" || mod == "option" || mod == "mod1") {
+      modifiers |= KeyMod::Alt;
+    } else if (mod == "mod" || mod == "super" || mod == "meta" || mod == "logo" || mod == "win" || mod == "mod4"
+               || mod == "primary") {
+      modifiers |= KeyMod::Super;
+    } else {
+      return std::nullopt;
+    }
+  }
+
+  const std::string keyName = canonicalKeyName(tokens.back());
+  const xkb_keysym_t sym = xkb_keysym_from_name(keyName.c_str(), XKB_KEYSYM_CASE_INSENSITIVE);
+  if (sym == XKB_KEY_NoSymbol) {
+    return std::nullopt;
+  }
+
+  return KeyChord{.sym = static_cast<std::uint32_t>(sym), .modifiers = modifiers};
+}
+
 std::string keyChordToString(const KeyChord& chord) {
   const std::string keyName = keysymName(chord.sym);
   if (keyName.empty()) {
     return {};
   }
   std::string out;
+  if ((chord.modifiers & KeyMod::Ctrl) != 0) {
+    out += "Ctrl+";
+  }
+  if ((chord.modifiers & KeyMod::Alt) != 0) {
+    out += "Alt+";
+  }
+  if ((chord.modifiers & KeyMod::Shift) != 0) {
+    out += "Shift+";
+  }
+  out += keyName;
+  return out;
+}
+
+std::string niriChordToString(const KeyChord& chord) {
+  const std::string keyName = keysymName(chord.sym);
+  if (keyName.empty()) {
+    return {};
+  }
+  std::string out;
+  if ((chord.modifiers & KeyMod::Super) != 0) {
+    out += "Mod+";
+  }
   if ((chord.modifiers & KeyMod::Ctrl) != 0) {
     out += "Ctrl+";
   }
@@ -175,6 +249,9 @@ std::string keyChordDisplayLabel(const KeyChord& chord) {
     }
     out += part;
   };
+  if ((chord.modifiers & KeyMod::Super) != 0) {
+    appendPart("Mod");
+  }
   if ((chord.modifiers & KeyMod::Ctrl) != 0) {
     appendPart("Ctrl");
   }

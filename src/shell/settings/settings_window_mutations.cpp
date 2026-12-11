@@ -112,10 +112,12 @@ void SettingsWindow::setSettingOverride(std::vector<std::string> path, ConfigOve
     text::invalidateFontWeightCatalogCache();
   }
   const bool isAvatarPath = path.size() == 2 && path[0] == "shell" && path[1] == "avatar_path";
+  const bool isWallpaperAvatarPath = path.size() == 2 && path[0] == "shell" && path[1] == "use_wallpaper_as_avatar";
   const bool isEffectPresetPath = path.size() == 3 && path[0] == "shell" && path[1] == "effects"
       && path[2] == "active_preset";
   DeferredCall::callLater(
-      [this, path = std::move(path), value = std::move(value), isAvatarPath, isEffectPresetPath] mutable {
+      [this, path = std::move(path), value = std::move(value), isAvatarPath, isWallpaperAvatarPath,
+       isEffectPresetPath] mutable {
     if (m_config == nullptr) {
       return;
     }
@@ -150,6 +152,28 @@ void SettingsWindow::setSettingOverride(std::vector<std::string> path, ConfigOve
         return;
       }
       markSettingsWriteError(i18n::tr(shell::avatarApplyErrorTranslationKey(result.error)));
+      return;
+    }
+    if (isWallpaperAvatarPath) {
+      const auto* useWallpaper = std::get_if<bool>(&value);
+      if (useWallpaper == nullptr) {
+        markSettingsWriteError(i18n::tr("settings.errors.write"));
+        return;
+      }
+      const auto previousResetPaths = currentPageResetPaths();
+      bool changed = false;
+      if (!m_config->setOverride(path, *useWallpaper, &changed)) {
+        markSettingsWriteError(settingsMutationError(*m_config, i18n::tr("settings.errors.write")));
+        return;
+      }
+      const auto result = shell::syncDynamicAvatar(m_accounts, m_config);
+      if (!result.success()) {
+        markSettingsWriteError(i18n::tr(shell::avatarApplyErrorTranslationKey(result.error)));
+        requestSceneRebuild();
+        requestRedraw();
+        return;
+      }
+      finishSettingsWrite(changed, true, previousResetPaths != currentPageResetPaths(), false);
       return;
     }
     bool changed = false;

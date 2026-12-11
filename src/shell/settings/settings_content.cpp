@@ -1257,6 +1257,8 @@ namespace settings {
               return nullptr;
             } else if constexpr (std::is_same_v<T, StringMapSetting>) {
               return nullptr;
+            } else if constexpr (std::is_same_v<T, NiriBindsSetting>) {
+              return nullptr;
             } else if constexpr (std::is_same_v<T, ShortcutListSetting>) {
               return nullptr;
             } else if constexpr (std::is_same_v<T, KeybindListSetting>) {
@@ -1568,6 +1570,8 @@ namespace settings {
           } else if (!isBarWidgetListPath(entry.path)) {
             factory.makeListBlock(*activeGroupBody, entry, *list);
           }
+        } else if (const auto* niriBinds = std::get_if<NiriBindsSetting>(&entry.control)) {
+          factory.makeNiriBindsBlock(*activeGroupBody, entry, *niriBinds);
         } else if (const auto* map = std::get_if<StringMapSetting>(&entry.control)) {
           factory.makeStringMapBlock(*activeGroupBody, entry, *map);
         } else if (const auto* shortcuts = std::get_if<ShortcutListSetting>(&entry.control)) {

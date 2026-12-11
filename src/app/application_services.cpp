@@ -62,6 +62,7 @@
 #include "shell/greeter/greeter_appearance_sync.h"
 #include "shell/launcher/launcher_panel.h"
 #include "shell/panel/plugin_panel.h"
+#include "shell/profile/avatar_path.h"
 #include "shell/polkit/polkit_panel.h"
 #include "shell/session/session_ipc.h"
 #include "shell/session/session_panel.h"
@@ -1251,6 +1252,9 @@ void Application::initAuxServicesAndHooks() {
     m_backdrop.onStateChange();
     m_lockScreen.onWallpaperChanged();
     m_themeService.onWallpaperChange();
+    if (m_configService.config().shell.useWallpaperAsAvatar) {
+      (void)shell::syncDynamicAvatar(m_accountsService.get(), &m_configService);
+    }
     if (m_panelManager.isOpenPanel("control-center")) {
       m_panelManager.refresh();
     }
@@ -1495,6 +1499,9 @@ void Application::initSystemBusServices() {
         m_settingsWindow.onExternalOptionsChanged();
       });
       kLog.info("accounts service active for uid {}", m_accountsService->sessionUid());
+      if (m_configService.config().shell.useWallpaperAsAvatar) {
+        (void)shell::syncDynamicAvatar(m_accountsService.get(), &m_configService);
+      }
     } catch (const std::exception& e) {
       kLog.info("accounts service disabled: {}", e.what());
       m_accountsService.reset();

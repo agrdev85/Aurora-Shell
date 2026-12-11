@@ -14,6 +14,7 @@
 #include "shell/lockscreen/lockscreen_session_actions.h"
 #include "shell/lockscreen/lockscreen_transition_cover.h"
 #include "shell/lockscreen/lockscreen_widgets_host.h"
+#include "shell/profile/avatar_path.h"
 #include "shell/render/blur_cache.h"
 #include "shell/render/wallpaper_node.h"
 #include "shell/session/session_action_meta.h"
@@ -1454,9 +1455,9 @@ void LockSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
   const bool wantAvatar = loginVisible && loginStyle.showAvatar && m_config != nullptr;
   std::string avatarPath;
   if (wantAvatar) {
-    avatarPath = m_config->config().shell.avatarPath;
+    avatarPath = shell::resolvedAvatarPath(nullptr, m_config->config(), m_wallpaperPath);
     if (!avatarPath.empty()) {
-      avatarPath = FileUtils::expandEnvVars(avatarPath);
+      avatarPath = FileUtils::expandUserPath(FileUtils::expandEnvVars(avatarPath)).string();
       if (!std::filesystem::exists(avatarPath)) {
         avatarPath.clear();
       }

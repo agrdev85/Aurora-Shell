@@ -71,7 +71,7 @@ namespace settings {
 
     [[nodiscard]] std::unique_ptr<Input> makeText(
         const std::string& value, const std::string& placeholder, const std::vector<std::string>& path,
-        float width = 0.0F
+        float width = 0.0F, bool enabled = true
     );
 
     [[nodiscard]] std::unique_ptr<Node> makePathBrowse(const TextSetting& setting, std::vector<std::string> path);
@@ -103,6 +103,7 @@ namespace settings {
         const ListChangedCallback& onChanged, const std::string& title, const std::vector<std::string>& path
     );
     void makeStringMapBlock(Flex& section, const SettingEntry& entry, const StringMapSetting& map);
+    void makeNiriBindsBlock(Flex& section, const SettingEntry& entry, const NiriBindsSetting& binds);
 
     [[nodiscard]] std::unique_ptr<Flex> makeOverrideResetActions(const std::vector<std::string>& path);
 

@@ -153,6 +153,13 @@ void KeybindRecorder::reject(KeybindRejection reason) {
 
 void KeybindRecorder::setModifierPolicy(ModifierPolicy policy) { m_modifierPolicy = policy; }
 
+void KeybindRecorder::setAllowSuper(bool allow) { m_allowSuper = allow; }
+
+void KeybindRecorder::setInvalid(bool invalid) {
+  m_invalid = invalid;
+  applyVisualState(m_visualState);
+}
+
 void KeybindRecorder::setTabFocusKey(std::string key) {
   if (m_inputArea != nullptr) {
     m_inputArea->setTabFocusKey(std::move(key));
@@ -185,7 +192,7 @@ void KeybindRecorder::handleKeyDown(std::uint32_t sym, std::uint32_t modifiers) 
   }
 
   // Must run before the modifier-preview branch so a bare Super press is also caught.
-  if ((modifiers & KeyMod::Super) != 0 || KeySymbol::isSuperModifier(sym)) {
+  if (!m_allowSuper && ((modifiers & KeyMod::Super) != 0 || KeySymbol::isSuperModifier(sym))) {
     reject(KeybindRejection::Super);
     return;
   }
@@ -218,7 +225,7 @@ void KeybindRecorder::handleKeyDown(std::uint32_t sym, std::uint32_t modifiers) 
     return;
   }
 
-  const std::uint32_t cleanModifiers = modifiers & ~KeyMod::Super;
+  const std::uint32_t cleanModifiers = m_allowSuper ? modifiers : modifiers & ~KeyMod::Super;
   KeyChord chord{.sym = sym, .modifiers = cleanModifiers};
   m_chord = chord;
   if (m_onCommit) {
@@ -268,6 +275,9 @@ void KeybindRecorder::refreshLabel() {
     if (m_pendingModifiers != 0) {
       const KeyChord preview{.sym = 0, .modifiers = m_pendingModifiers};
       std::string text;
+      if ((preview.modifiers & KeyMod::Super) != 0) {
+        text += "Mod + ";
+      }
       if ((preview.modifiers & KeyMod::Ctrl) != 0) {
         text += "Ctrl + ";
       }
@@ -340,5 +350,12 @@ void KeybindRecorder::applyVisualState(VisualState state) {
       m_glyph->setColor(colorSpecFromRole(ColorRole::OnPrimaryContainer));
     }
     break;
+  }
+  if (m_invalid && m_enabled && state != VisualState::Recording) {
+    setFill(colorSpecFromRole(ColorRole::SurfaceContainer));
+    setBorder(colorSpecFromRole(ColorRole::Error), Style::borderWidth);
+    if (m_label != nullptr) {
+      m_label->setColor(colorSpecFromRole(ColorRole::Error));
+    }
   }
 }

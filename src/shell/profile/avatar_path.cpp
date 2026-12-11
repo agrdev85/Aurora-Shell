@@ -20,8 +20,7 @@ namespace {
 
   constexpr Logger kLog("avatar");
   constexpr int kAccountsAvatarMaxSize = 512;
-  // Sources this much larger than the accounts avatar decode noticeably slowly.
-  constexpr int kAvatarSourceWarnSize = 4 * kAccountsAvatarMaxSize;
+  constexpr int kDynamicAvatarMaxSize = 256;
 
   std::filesystem::path avatarCacheDirectory() {
     const char* cacheHome = std::getenv("XDG_CACHE_HOME");
@@ -35,15 +34,41 @@ namespace {
     return {};
   }
 
+  std::filesystem::path faceSymlinkPath() {
+    const char* home = std::getenv("HOME");
+    if (home == nullptr || home[0] == '\0') {
+      return {};
+    }
+    return std::filesystem::path(home) / ".face";
+  }
+
+  void linkFaceToCachedAvatar(const std::filesystem::path& cachedAvatar) {
+    const auto face = faceSymlinkPath();
+    if (face.empty()) {
+      return;
+    }
+    std::error_code ec;
+    if (std::filesystem::is_symlink(face, ec)) {
+      std::filesystem::remove(face, ec);
+    } else if (std::filesystem::exists(face, ec)) {
+      return;
+    }
+    std::filesystem::create_symlink(cachedAvatar, face, ec);
+    if (ec) {
+      kLog.warn("failed to link ~/.face to dynamic avatar: {}", ec.message());
+    }
+  }
+
   enum class AvatarPrepareError {
     LoadFailed,
     WriteFailed,
   };
 
   [[nodiscard]] std::optional<std::filesystem::path> prepareAvatarForAccounts(
-      const std::filesystem::path& sourcePath, AvatarPrepareError& errorOut, std::string* logDetail
+      const std::filesystem::path& sourcePath, std::string_view destinationName, int maxSize,
+      AvatarPrepareError& errorOut, std::string* logDetail
   ) {
-    const auto loaded = loadImageFile(sourcePath.string(), kAccountsAvatarMaxSize, true);
+    const auto loaded = loadImageFile(sourcePath.string(), maxSize, true);
     if (!loaded) {
       errorOut = AvatarPrepareError::LoadFailed;
       if (logDetail != nullptr) {
@@ -52,7 +77,7 @@ namespace {
       return std::nullopt;
     }
 
-    if (std::max(loaded->sourceWidth, loaded->sourceHeight) > kAvatarSourceWarnSize) {
+    if (std::max(loaded->sourceWidth, loaded->sourceHeight) > 4 * maxSize) {
       kLog.warn(
           "avatar source '{}' is {}x{}, much larger than needed; large images decode slowly", sourcePath.string(),
           loaded->sourceWidth, loaded->sourceHeight
@@ -88,8 +113,8 @@ namespace {
       return std::nullopt;
     }
 
-    auto destination = cacheDir / "avatar.png";
-    const auto tempPath = cacheDir / "avatar.png.tmp";
+    const auto destination = cacheDir / std::filesystem::path(destinationName);
+    const auto tempPath = cacheDir / std::filesystem::path(std::string(destinationName) + ".tmp");
     {
       std::ofstream out(tempPath, std::ios::binary | std::ios::trunc);
       if (!out.is_open()) {
@@ -134,9 +159,18 @@ namespace {
 namespace shell {
 
   std::string resolvedAvatarPath(const AccountsService* accounts, const Config& config, std::string_view wallpaperPath) {
-    if (config.shell.useWallpaperAsAvatar && !wallpaperPath.empty()
-        && !wallpaperPath.starts_with("color:")) {
-      return std::string(wallpaperPath);
+    if (config.shell.useWallpaperAsAvatar) {
+      const auto cacheDir = avatarCacheDirectory();
+      if (!cacheDir.empty()) {
+        const auto cached = cacheDir / "avatar_dynamic.png";
+        std::error_code ec;
+        if (std::filesystem::is_regular_file(cached, ec) && !ec) {
+          return cached.string();
+        }
+      }
+      if (!wallpaperPath.empty() && !wallpaperPath.starts_with("color:")) {
+        return std::string(wallpaperPath);
+      }
     }
     if (!config.shell.avatarPath.empty()) {
       return config.shell.avatarPath;
@@ -173,7 +207,8 @@ namespace shell {
       const auto sourcePath = FileUtils::expandUserPath(normalizedPath);
       AvatarPrepareError prepareError = AvatarPrepareError::LoadFailed;
       std::string prepareDetail;
-      const auto prepared = prepareAvatarForAccounts(sourcePath, prepareError, &prepareDetail);
+      const auto prepared =
+          prepareAvatarForAccounts(sourcePath, "avatar.png", kAccountsAvatarMaxSize, prepareError, &prepareDetail);
       if (!prepared.has_value()) {
         kLog.warn("failed to prepare avatar from '{}': {}", normalizedPath, prepareDetail);
         return {
@@ -192,6 +227,61 @@ namespace shell {
       return {.error = AvatarApplyError::ConfigFailed};
     }
 
+    return {};
+  }
+
+  AvatarApplyResult syncDynamicAvatar(AccountsService* accounts, ConfigService* config) {
+    if (config == nullptr) {
+      return {.error = AvatarApplyError::ConfigFailed};
+    }
+    const Config& cfg = config->config();
+    const auto cacheDir = avatarCacheDirectory();
+    if (cacheDir.empty()) {
+      return {.error = AvatarApplyError::WriteFailed};
+    }
+    const auto dynamicPath = cacheDir / "avatar_dynamic.png";
+
+    if (!cfg.shell.useWallpaperAsAvatar) {
+      if (!cfg.shell.avatarPath.empty()) {
+        return applyAvatarPath(accounts, config, cfg.shell.avatarPath);
+      }
+      const auto face = faceSymlinkPath();
+      if (!face.empty()) {
+        std::error_code ec;
+        if (std::filesystem::is_symlink(face, ec)
+            && std::filesystem::read_symlink(face, ec) == dynamicPath) {
+          std::filesystem::remove(face, ec);
+        }
+      }
+      return {};
+    }
+
+    const std::string wallpaper = config->getPaletteWallpaperPath();
+    if (wallpaper.empty() || wallpaper.starts_with("color:")) {
+      return {.error = AvatarApplyError::InvalidPath};
+    }
+    const auto sourcePath = FileUtils::expandUserPath(wallpaper);
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(sourcePath, ec) || ec) {
+      kLog.warn("dynamic avatar wallpaper is not a regular file: {}", wallpaper);
+      return {.error = AvatarApplyError::InvalidPath};
+    }
+
+    AvatarPrepareError prepareError = AvatarPrepareError::LoadFailed;
+    std::string prepareDetail;
+    const auto prepared =
+        prepareAvatarForAccounts(sourcePath, "avatar_dynamic.png", kDynamicAvatarMaxSize, prepareError, &prepareDetail);
+    if (!prepared.has_value()) {
+      kLog.warn("failed to prepare dynamic avatar from '{}': {}", wallpaper, prepareDetail);
+      return {
+          .error = prepareError == AvatarPrepareError::WriteFailed ? AvatarApplyError::WriteFailed
+                                                                    : AvatarApplyError::LoadFailed
+      };
+    }
+
+    if (accounts == nullptr || !accounts->setIconFile(prepared->string())) {
+      linkFaceToCachedAvatar(*prepared);
+    }
     return {};
   }
 
