@@ -42,6 +42,7 @@
 #include <string_view>
 #include <tuple>
 #include <utility>
+#include <variant>
 #include <wayland-client-core.h>
 #include <xkbcommon/xkbcommon-keysyms.h>
 
@@ -685,10 +686,48 @@ LockSurface::LockSurface(WaylandConnection& connection, ConfigService* config) :
     m_transitionCover = static_cast<LockscreenTransitionCover*>(m_root.addChild(std::move(transitionCover)));
   }
 
+  // The session-lock surface cannot parent an xdg/layer popup, so session-button
+  // tooltips are drawn in-scene and anchored to the hovered button instead.
+  m_root.addChild(
+      ui::flex(
+          FlexDirection::Horizontal,
+          {
+              .out = &m_sessionTooltip,
+              .align = FlexAlign::Center,
+              .justify = FlexJustify::Center,
+              .paddingV = Style::spaceXs,
+              .paddingH = Style::spaceSm,
+              .fill = colorSpecFromRole(ColorRole::SurfaceContainerHighest, 0.96F),
+              .styleRadius = Style::radiusSm,
+              .border = colorSpecFromRole(ColorRole::OutlineVariant),
+              .borderWidth = Style::borderWidth,
+              .visible = false,
+              .participatesInLayout = false,
+              .configure =
+                  [](Flex& flex) {
+                    flex.setZIndex(20);
+                    flex.setHitTestVisible(false);
+                  },
+          }
+      )
+  );
+  m_sessionTooltip->addChild(
+      ui::label({
+          .out = &m_sessionTooltipLabel,
+          .fontSize = Style::fontSizeCaption,
+          .color = colorSpecFromRole(ColorRole::OnSurface),
+          .maxLines = 1,
+          .configure = [](Label& label) { label.setHitTestVisible(false); },
+      })
+  );
+
   m_inputDispatcher.setSceneRoot(&m_root);
   m_inputDispatcher.setCursorShapeCallback([this](std::uint32_t serial, std::uint32_t shape) {
     m_connection.setCursorShape(serial, shape);
   });
+  m_inputDispatcher.setHoverChangeCallback(
+      [this](InputArea* /*oldArea*/, InputArea* nextArea) { updateSessionTooltip(nextArea); }
+  );
 
   setSceneRoot(&m_root);
   setAnimationManager(&m_animations);
@@ -804,6 +843,7 @@ void LockSurface::setLockedState(bool locked) {
     focusPasswordField();
   } else {
     m_inputDispatcher.setFocus(nullptr);
+    hideSessionTooltip();
   }
   requestUpdate();
 }
@@ -1388,6 +1428,9 @@ void LockSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
     if (m_authPanel != nullptr) {
       m_authPanel->setVisible(false);
     }
+    if (m_sessionTooltip != nullptr) {
+      m_sessionTooltip->setVisible(false);
+    }
     layoutTransitionCover();
     syncTransitionCover();
     return;
@@ -1869,6 +1912,7 @@ void LockSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
       m_authPanel->arrange(renderer, LayoutRect{authX, authY, authW, authH});
     }
   }
+  positionSessionTooltip(renderer);
   layoutTransitionCover();
   syncTransitionCover();
 }
@@ -1965,7 +2009,93 @@ void LockSurface::ensureLayoutChipInPasswordRow() {
   }
 }
 
+void LockSurface::updateSessionTooltip(InputArea* area) {
+  m_hoveredSessionButton = nullptr;
+  if (area == nullptr || !m_locked || m_blackout) {
+    hideSessionTooltip();
+    return;
+  }
+  for (Button* button : m_sessionButtons) {
+    if (button != nullptr && button->inputArea() == area) {
+      m_hoveredSessionButton = button;
+      break;
+    }
+  }
+  if (m_hoveredSessionButton == nullptr) {
+    for (Button* button : m_bottomSessionButtons) {
+      if (button != nullptr && button->inputArea() == area) {
+        m_hoveredSessionButton = button;
+        break;
+      }
+    }
+  }
+  if (m_hoveredSessionButton == nullptr || m_sessionTooltip == nullptr || m_sessionTooltipLabel == nullptr) {
+    hideSessionTooltip();
+    return;
+  }
+  const TooltipContent content = area->tooltipContent();
+  const auto* text = std::get_if<std::string>(&content);
+  if (text == nullptr || text->empty()) {
+    hideSessionTooltip();
+    return;
+  }
+  m_sessionTooltipText = *text;
+  m_sessionTooltipLabel->setText(m_sessionTooltipText);
+  m_sessionTooltip->setVisible(true);
+  requestUpdate();
+}
+
+void LockSurface::hideSessionTooltip() {
+  m_hoveredSessionButton = nullptr;
+  if (m_sessionTooltip != nullptr) {
+    m_sessionTooltip->setVisible(false);
+  }
+}
+
+void LockSurface::positionSessionTooltip(Renderer& renderer) {
+  if (m_sessionTooltip == nullptr || m_sessionTooltipLabel == nullptr || m_hoveredSessionButton == nullptr) {
+    return;
+  }
+  if (!m_locked || m_blackout || m_hoveredSessionButton->width() <= 0.0F || m_hoveredSessionButton->height() <= 0.0F) {
+    if (m_sessionTooltip != nullptr) {
+      m_sessionTooltip->setVisible(false);
+    }
+    return;
+  }
+  m_sessionTooltip->setVisible(true);
+  m_sessionTooltipLabel->measure(renderer);
+  const float padH = Style::spaceSm;
+  const float padV = Style::spaceXs;
+  const float tipW = std::max(1.0F, m_sessionTooltipLabel->width() + padH * 2.0F);
+  const float tipH = std::max(1.0F, m_sessionTooltipLabel->height() + padV * 2.0F);
+  float left = 0.0F;
+  float top = 0.0F;
+  float right = 0.0F;
+  float bottom = 0.0F;
+  Node::mapToScene(m_hoveredSessionButton, 0.0F, 0.0F, left, top);
+  Node::mapToScene(
+      m_hoveredSessionButton, m_hoveredSessionButton->width(), m_hoveredSessionButton->height(), right, bottom
+  );
+  const float buttonW = std::abs(right - left);
+  const float buttonH = std::abs(bottom - top);
+  const float buttonX = std::min(left, right);
+  const float buttonY = std::min(top, bottom);
+  float x = buttonX + (buttonW - tipW) * 0.5F;
+  float y = buttonY - tipH - Style::spaceSm;
+  if (y < Style::spaceSm) {
+    y = buttonY + buttonH + Style::spaceSm;
+  }
+  const float maxX = std::max(Style::spaceSm, static_cast<float>(width()) - tipW - Style::spaceSm);
+  const float maxY = std::max(Style::spaceSm, static_cast<float>(height()) - tipH - Style::spaceSm);
+  x = std::clamp(x, Style::spaceSm, maxX);
+  y = std::clamp(y, Style::spaceSm, maxY);
+  m_sessionTooltip->setFrameSize(tipW, tipH);
+  m_sessionTooltip->setPosition(x, y);
+  m_sessionTooltip->layout(renderer);
+}
+
 void LockSurface::rebuildSessionButtons() {
+  hideSessionTooltip();
   const lockscreen_login_box::LoginBoxStyle style = resolveLoginStyle();
   const bool round = style.sessionButtonsRound;
   rebuildSessionButtonsInto(m_sessionRow, m_sessionButtons, round);
@@ -2021,6 +2151,12 @@ void LockSurface::rebuildSessionButtonsInto(Flex* row, std::vector<Button*>& but
         cfg.action == "lock_and_suspend" ? session_action::labelKey("suspend") : session_action::labelKey(cfg.action);
     const std::string labelText = cfg.label.has_value() && !cfg.label->empty() ? *cfg.label : i18n::tr(labelKey);
     const std::string glyph = cfg.glyph.has_value() && !cfg.glyph->empty() ? *cfg.glyph : session_action::defaultGlyph(cfg.action);
+    std::string tooltipText = labelText;
+    if (!badges[i].empty() && !labelText.empty()) {
+      tooltipText += " (";
+      tooltipText += badges[i];
+      tooltipText += ")";
+    }
     auto button = ui::button({
         .out = nullptr,
         .text = round ? std::string{} : labelText,
@@ -2029,6 +2165,7 @@ void LockSurface::rebuildSessionButtonsInto(Flex* row, std::vector<Button*>& but
         .glyphSize = round ? 16.0F : 16.0F,
         .contentAlign = ButtonContentAlign::Center,
         .variant = lockscreenSessionVariant(cfg.variant),
+        .tooltip = tooltipText,
         .minWidth = round ? 36.0F : 0.0F,
         .minHeight = round ? 36.0F : 0.0F,
         .maxHeight = round ? 36.0F : 0.0F,

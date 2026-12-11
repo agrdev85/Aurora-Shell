@@ -146,6 +146,9 @@ private:
   void syncRegularExtras(Renderer& renderer);
   void rebuildSessionButtons();
   void rebuildSessionButtonsInto(Flex* row, std::vector<Button*>& buttons, bool round);
+  void updateSessionTooltip(InputArea* area);
+  void hideSessionTooltip();
+  void positionSessionTooltip(Renderer& renderer);
   void ensureLayoutChipInPasswordRow();
   std::vector<SessionPanelActionConfig> resolveSessionActions() const;
   lockscreen_login_box::LoginBoxStyle resolveLoginStyle() const;
@@ -198,6 +201,10 @@ private:
   std::vector<Button*> m_sessionButtons;
   std::vector<Button*> m_bottomSessionButtons;
   Flex* m_bottomSessionRow = nullptr;
+  Flex* m_sessionTooltip = nullptr;
+  Label* m_sessionTooltipLabel = nullptr;
+  Button* m_hoveredSessionButton = nullptr;
+  std::string m_sessionTooltipText;
   Image* m_avatarImage = nullptr;
   Box* m_avatarFallback = nullptr;
   SharedTextureCache* m_textureCache = nullptr;
